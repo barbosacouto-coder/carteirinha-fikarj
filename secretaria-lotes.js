@@ -184,6 +184,14 @@ export async function iniciarSecretariaLotes(sb) {
   if (!root || root.dataset.iniciado) return;
   root.dataset.iniciado = 'true';
   root.innerHTML = `
+    <details class="rounded border border-gray-700 p-3">
+      <summary class="cursor-pointer font-semibold">Consultar lotes recentes</summary>
+      <div class="mt-3 flex flex-wrap items-end gap-2" data-history-actions>
+        <label>Assunto ou tipo <input type="search" class="inp block w-full" data-history-filter></label>
+      </div>
+      <p role="status" aria-live="polite" data-history-status></p>
+      <div data-history-list class="grid gap-2 mt-3"></div>
+    </details>
     <h3 class="font-bold text-lg">Criar documentos em lote</h3>
     <form class="grid gap-3 mt-3">
       <label>Modelo <select name="modelo" class="inp block w-full"><option>Ofício 034 · Institucional</option></select></label>
@@ -203,7 +211,7 @@ export async function iniciarSecretariaLotes(sb) {
       <p role="status" aria-live="polite" data-status></p>
       <div data-previews class="grid gap-3"></div>
     </form>
-    <div class="mt-5 border-t border-gray-600 pt-4"><h3 class="font-bold">Lotes e documentos</h3><div data-history-actions></div><div data-history class="grid gap-3 mt-3"></div></div>`;
+    <div data-history class="grid gap-3 mt-3"></div>`;
   const form = root.querySelector('form');
   form.addEventListener('submit', event => event.preventDefault());
   form.elements.data.value = new Intl.DateTimeFormat('sv-SE', {timeZone: 'America/Sao_Paulo'}).format(new Date());
@@ -211,6 +219,9 @@ export async function iniciarSecretariaLotes(sb) {
   const table = root.querySelector('tbody');
   const previews = root.querySelector('[data-previews]');
   const history = root.querySelector('[data-history]');
+  const historyList = root.querySelector('[data-history-list]');
+  const historyFilter = root.querySelector('[data-history-filter]');
+  const historyStatus = root.querySelector('[data-history-status]');
   const actions = root.querySelector('[data-actions]');
   const review = root.querySelector('[data-review-actions]');
   let draft = null;
@@ -298,7 +309,8 @@ export async function iniciarSecretariaLotes(sb) {
   const pdfName = item => filename(item.protocolo + ' - ' + item.destinatario.nome) + '.pdf';
   async function renderBatch(batch) {
     history.replaceChildren();
-    const title = node('p', (batch.teste ? 'Lote de teste' : 'Lote de rascunhos') + ' · ' + batch.conteudo.assunto);
+    const title = node('h4', (batch.teste ? 'Lote de teste' : 'Documentos do lote') + ' · ' + batch.conteudo.assunto,
+      {className: 'font-semibold', tabIndex: -1});
     history.append(title);
     const controls = node('div', '', {className: 'flex gap-2 flex-wrap'});
     controls.append(button('Gerar ou retomar PDFs', () => generate(batch).catch(fail)), button('Baixar ZIP', async () => {
@@ -417,18 +429,42 @@ export async function iniciarSecretariaLotes(sb) {
     form.elements.data.value = new Intl.DateTimeFormat('sv-SE', {timeZone: 'America/Sao_Paulo'}).format(new Date());
     status.textContent = 'Preencha os dados do novo lote.';
   }));
-  async function list() {
-    if (busy) return;
-    try {
-      const batches = await rpc('listar_lotes_documentos_fikarj', {});
-      history.replaceChildren();
-      for (const batch of batches || []) history.append(button((batch.teste ? 'TESTE · ' : '') + batch.assunto + ' · ' + new Date(batch.criado_em).toLocaleDateString('pt-BR'), async () => {
-        try { await renderBatch(await getBatch(batch.lote_id)); } catch (error) { fail(error); }
-      }));
-      if (!batches?.length) history.append(node('p', 'Nenhum lote registrado.'));
-    } catch (error) { fail(error); }
+  let recentBatches = null;
+  const searchText = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  function showRecentBatches() {
+    if (!recentBatches) return;
+    const query = searchText(historyFilter.value);
+    const matches = recentBatches.filter(batch => searchText(batch.assunto + ' ' + (batch.tipo || '')).includes(query));
+    historyList.replaceChildren();
+    historyStatus.textContent = matches.length ? matches.length + ' lote(s) encontrado(s).' : 'Nenhum lote encontrado.';
+    for (const batch of matches) historyList.append(button(
+      (batch.teste ? 'TESTE · ' : '') + batch.assunto + ' · ' + new Date(batch.criado_em).toLocaleDateString('pt-BR'),
+      async () => {
+        if (busy) return;
+        busy = true;
+        try {
+          await renderBatch(await getBatch(batch.lote_id));
+          history.querySelector('h4')?.focus();
+        } catch (error) { historyStatus.textContent = error.message || 'Não foi possível abrir o lote.'; }
+        finally { busy = false; }
+      }
+    ));
   }
-  root.querySelector('[data-history-actions]').append(button('Consultar lotes', list));
+  async function list() {
+    if (loadRecent.disabled) return;
+    loadRecent.disabled = true;
+    historyStatus.textContent = 'Carregando lotes…';
+    try {
+      recentBatches = await rpc('listar_lotes_documentos_fikarj', {}) || [];
+      showRecentBatches();
+    } catch (error) { historyStatus.textContent = error.message || 'Não foi possível carregar os lotes.'; }
+    finally { loadRecent.disabled = false; }
+  }
+  const loadRecent = button('Atualizar lista', list);
+  historyFilter.addEventListener('input', showRecentBatches);
+  const historyPanel = historyFilter.closest('details');
+  historyPanel.addEventListener('toggle', () => { if (historyPanel.open && !recentBatches) list(); });
+  root.querySelector('[data-history-actions]').append(loadRecent);
   try {
     const {data, error} = await sb.from('associacoes').select('sigla,nome').order('sigla');
     if (error) throw error;

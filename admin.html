@@ -320,7 +320,9 @@
     <p id="statusCadastroRanking" role="status"></p>
     <details id="presidencia-secretaria" class="my-4 rounded-xl border border-gray-700 bg-gray-900 p-4">
       <summary class="cursor-pointer font-bold text-white">Secretaria · Protocolo de documentos</summary>
-      <form id="formProtocolo" class="mt-4 grid gap-3 text-gray-100">
+      <details open class="mt-4 rounded border border-gray-700 p-3">
+      <summary class="cursor-pointer font-semibold text-white">Novo protocolo individual</summary>
+      <form id="formProtocolo" class="mt-3 grid gap-3 text-gray-100">
         <label>Tipo de documento
           <select id="tipoProtocolo" class="block w-full rounded bg-gray-800 p-2" required>
             <option value="">Selecione</option>
@@ -332,12 +334,18 @@
         <label>Assunto <input id="assuntoProtocolo" class="block w-full rounded bg-gray-800 p-2" required maxlength="240"></label>
         <label>Interessado <input id="interessadoProtocolo" class="block w-full rounded bg-gray-800 p-2" required maxlength="240"></label>
         <label><input id="modoTesteProtocolo" type="checkbox"> Usar sequência de teste</label>
-        <button id="criarProtocolo" class="justify-self-start rounded bg-sky-600 px-4 py-2 font-semibold" type="submit">Criar rascunho e reservar protocolo</button>
+        <button id="criarProtocolo" class="justify-self-start rounded bg-sky-600 px-4 py-2 font-semibold" type="submit">Reservar protocolo</button>
         <p id="resultadoProtocolo" role="status" aria-live="polite"></p>
+        <button id="copiarProtocolo" hidden class="justify-self-start rounded bg-gray-700 px-3 py-2" type="button">Copiar número do protocolo</button>
       </form>
+      </details>
+      <details class="mt-3 rounded border border-gray-700 p-3">
+      <summary class="cursor-pointer font-semibold text-white">Documentos em lote e consulta de lotes</summary>
       <div id="secretariaLotes" class="mt-5 grid gap-2 border-t border-gray-700 pt-4 text-gray-100"></div>
+      </details>
+      <details class="mt-3 rounded border border-gray-700 p-3">
+      <summary class="cursor-pointer font-semibold text-white">Certificados em lote</summary>
       <form id="formLoteProtocolo" class="mt-5 grid gap-2 border-t border-gray-700 pt-4 text-gray-100">
-        <h3 class="font-bold">Certificados em lote</h3>
         <label>Assunto <input id="assuntoLoteProtocolo" required maxlength="240" class="block w-full rounded bg-gray-800 p-2"></label>
         <label>Interessados, um por linha <textarea id="interessadosLoteProtocolo" required rows="5" class="block w-full rounded bg-gray-800 p-2"></textarea></label>
         <label><input id="modoTesteLoteProtocolo" type="checkbox" checked> Usar sequência de teste no lote</label>
@@ -345,14 +353,19 @@
         <pre id="resultadoLoteProtocolo" class="whitespace-pre-wrap" role="status"></pre>
         <div id="previasLoteProtocolo" class="flex flex-wrap gap-2"></div>
       </form>
+      </details>
+      <details class="mt-3 rounded border border-gray-700 p-3">
+      <summary class="cursor-pointer font-semibold text-white">Cancelar rascunho oficial</summary>
       <form id="formCancelarProtocolo" class="mt-5 grid gap-2 border-t border-gray-700 pt-4 text-gray-100">
-        <h3 class="font-bold">Cancelar rascunho oficial</h3>
         <label>Protocolo, no formato 0001/2026 <input id="numeroCancelarProtocolo" required pattern="[0-9]+/[0-9]{4}" class="block w-full rounded bg-gray-800 p-2"></label>
         <label>Motivo <input id="motivoCancelarProtocolo" required maxlength="240" class="block w-full rounded bg-gray-800 p-2"></label>
         <p>Para cancelar, entre novamente no Portal e conclua esta ação em até cinco minutos.</p>
         <button class="justify-self-start rounded bg-red-800 px-4 py-2 font-semibold">Cancelar protocolo</button>
         <p id="resultadoCancelarProtocolo" role="status"></p>
       </form>
+      </details>
+      <details class="mt-3 rounded border border-gray-700 p-3">
+      <summary class="cursor-pointer font-semibold text-white">Diplomas de graduação</summary>
       <form id="formPreviaExame" class="mt-5 grid gap-2 border-t border-gray-700 pt-4 text-gray-100">
         <h3 class="font-bold">Prévia de exame de faixa</h3>
         <label>Matrícula e graduação aprovada, uma por linha (exemplo: 00001 | PRETA 1º DAN) <textarea id="matriculasExame" required rows="3" class="block w-full rounded bg-gray-800 p-2"></textarea></label>
@@ -379,6 +392,7 @@
         <button class="justify-self-start rounded bg-sky-600 px-4 py-2 font-semibold" id="botaoRegistrarEmissao">Registrar emissão de teste</button>
         <p id="statusEmissaoDiploma" role="status"></p>
       </form>
+      </details>
     </details>
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
       <h2 id="presidencia-cadastro" tabindex="-1" class="text-white font-cinzel font-extrabold text-lg">Cadastro de filiados</h2>
@@ -812,6 +826,17 @@
       iniciar();
     });
 
+    let ultimoProtocoloReservado = '';
+    $('copiarProtocolo').addEventListener('click', async () => {
+      if (!ultimoProtocoloReservado) return;
+      const protocolo = ultimoProtocoloReservado;
+      try {
+        await navigator.clipboard.writeText(protocolo);
+        if (protocolo === ultimoProtocoloReservado) $('resultadoProtocolo').textContent = protocolo + ' copiado. Rascunho criado.';
+      } catch {
+        if (protocolo === ultimoProtocoloReservado) $('resultadoProtocolo').textContent = 'Copie o número manualmente: ' + protocolo;
+      }
+    });
     $('formProtocolo').addEventListener('submit', async event => {
       event.preventDefault();
       const button = $('criarProtocolo');
@@ -825,6 +850,8 @@
         return;
       }
       button.disabled = true;
+      ultimoProtocoloReservado = '';
+      $('copiarProtocolo').hidden = true;
       resultado.textContent = 'Reservando protocolo…';
       try {
         const {data: auth, error: authError} = await sb.auth.getSession();
@@ -838,6 +865,8 @@
         const {data, error} = await sb.rpc(modoTeste ? 'reservar_protocolo_teste_fikarj' : 'reservar_protocolo_fikarj',{p_solicitacao,p_tipo,p_assunto,p_interessado});
         if (error || typeof data !== 'string') throw Error('Reserva indisponível');
         resultado.textContent = data + ' reservado. Rascunho criado.';
+        ultimoProtocoloReservado = data;
+        $('copiarProtocolo').hidden = false;
         sessionStorage.removeItem(chave);
         event.target.reset();
       } catch {
@@ -1382,7 +1411,7 @@ $('backupRankingCentral').addEventListener('change',async event=>{
       abrirSecaoPresidencia();
       await Promise.all([
         carregar(),
-        import('./secretaria-lotes.js?v=1').then(({ iniciarSecretariaLotes }) => iniciarSecretariaLotes(sb))
+        import('./secretaria-lotes.js?v=2').then(({ iniciarSecretariaLotes }) => iniciarSecretariaLotes(sb))
           .catch(() => { $('secretariaLotes').textContent = 'Não foi possível abrir os documentos em lote. Atualize a página para tentar novamente.'; }),
         (moduloPresidencia ??= import('./presidencia-visao.js')).then(({ iniciarVisaoPresidencia }) => iniciarVisaoPresidencia(sb))
           .catch(() => { $('presidenciaStatus').textContent = 'Indicadores indisponíveis. As áreas operacionais continuam acessíveis.'; }),
