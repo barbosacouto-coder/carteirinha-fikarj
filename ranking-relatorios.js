@@ -1,4 +1,4 @@
-import { chaveAssociacao } from './ranking-publicacao.js?v=2';
+import { chaveAssociacao } from './ranking-publicacao.js?v=3';
 
 /**
  * Consolida resultados já pontuados para relatórios por evento, categoria ou
