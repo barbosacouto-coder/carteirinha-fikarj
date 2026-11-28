@@ -67,6 +67,11 @@
         <button onclick="sair()" class="bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 font-semibold px-4 py-2.5 rounded-xl text-sm">Sair</button>
       </div>
     </div>
+    <div id="rankingAssocBox" class="hidden w-full max-w-xl bg-gray-900/80 border border-gray-800 rounded-xl p-4 text-sm text-center mb-6">
+      <p class="text-gray-400 text-xs uppercase tracking-wider mb-1">Ranking das associações FIKARJ 2026</p>
+      <p id="rankingAssocTexto" class="text-white font-bold"></p>
+      <p id="rankingAssocDetalhe" class="text-gray-400 text-xs mt-1"></p>
+    </div>
     <div id="rankingBox" class="hidden w-full max-w-xl bg-gray-900/80 border border-gray-800 rounded-xl p-4 text-sm text-center mb-6">
       <p class="text-gray-400 text-xs uppercase tracking-wider mb-1">Ranking individual FIKARJ 2026</p>
       <p id="rankingTextoGeralMisto" class="hidden text-white font-bold"></p>
@@ -241,6 +246,15 @@
         document.getElementById('rankingMedalhas').textContent = '🥇 ' + (linha.ranking_ouro || 0) + '   🥈 ' + (linha.ranking_prata || 0) + '   🥉 ' + (linha.ranking_bronze || 0) + (linha.ranking_atualizado_em ? '  ·  atualizado em ' + linha.ranking_atualizado_em.split('-').reverse().join('/') : '');
       } else {
         rb.classList.add('hidden');
+      }
+      const rab = document.getElementById('rankingAssocBox');
+      if (linha.ranking_assoc_entidade_pos && Number(linha.ranking_assoc_entidade_pontos) > 0) {
+        const pts = Number(linha.ranking_assoc_entidade_pontos).toLocaleString('pt-BR');
+        document.getElementById('rankingAssocTexto').textContent = linha.ranking_assoc_entidade_pos + 'º lugar no ranking das associações · ' + pts + ' ponto(s)';
+        document.getElementById('rankingAssocDetalhe').textContent = (linha.associacao_nome || linha.associacao || '') + (linha.ranking_assoc_entidade_total ? ' · entre ' + linha.ranking_assoc_entidade_total + ' associações filiadas' : '') + (linha.ranking_assoc_entidade_em ? ' · atualizado em ' + linha.ranking_assoc_entidade_em.split('-').reverse().join('/') : '');
+        rab.classList.remove('hidden');
+      } else {
+        rab.classList.add('hidden');
       }
       const ativo = atletaAtivo(linha);
       document.getElementById('btnPDF').classList.toggle('hidden', !ativo);

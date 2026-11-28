@@ -533,6 +533,7 @@
         <button id="abaRankM" onclick="trocarAbaRanking('M')" class="px-3 py-2 rounded-lg font-semibold">Masculino</button>
         <button id="abaRankF" onclick="trocarAbaRanking('F')" class="px-3 py-2 rounded-lg font-semibold">Feminino</button>
         <button id="abaRankAssoc" onclick="trocarAbaRanking('assoc')" class="px-3 py-2 rounded-lg font-semibold">Por associação</button>
+        <button id="abaRankAssociacoes" onclick="trocarAbaRanking('associacoes')" class="px-3 py-2 rounded-lg font-semibold">Associações</button>
         <button id="abaRank60" onclick="trocarAbaRanking('60')" class="px-3 py-2 rounded-lg font-semibold">60+</button>
         <select id="selAssocRanking" aria-label="Associação do ranking" onchange="renderRanking()" class="inp hidden" style="max-width:220px"></select>
         <select id="selSexoAssocRanking" aria-label="Classificação da associação" onchange="renderRanking()" class="inp hidden">
@@ -540,7 +541,7 @@
         </select>
       </div>
       <p id="rankingAtualizadoEm" class="text-[11px] text-gray-500 mb-2 min-h-[1rem]"></p>
-      <div class="overflow-x-auto border border-gray-800 rounded-xl">
+      <div id="blocoRankAtletas" class="overflow-x-auto border border-gray-800 rounded-xl">
         <table class="w-full text-xs">
           <thead class="bg-gray-950 text-gray-400 uppercase text-[10px]"><tr>
             <th class="text-left p-2">Pos.</th><th class="text-left p-2">Nome</th><th class="text-left p-2">Associação</th>
@@ -548,6 +549,23 @@
           </tr></thead>
           <tbody id="tbodyRanking" class="divide-y divide-gray-800"></tbody>
         </table>
+      </div>
+      <div id="blocoRankAssociacoes" class="hidden">
+        <div class="overflow-x-auto border border-gray-800 rounded-xl">
+          <table class="w-full text-xs">
+            <thead class="bg-gray-950 text-gray-400 uppercase text-[10px]"><tr>
+              <th class="text-left p-2">Pos.</th><th class="text-left p-2">Associação</th><th class="text-left p-2">Pontos</th>
+              <th class="text-left p-2">🥇</th><th class="text-left p-2">🥈</th><th class="text-left p-2">🥉</th><th class="text-left p-2">4º</th>
+              <th class="text-left p-2">Resultados</th><th class="text-left p-2">Atletas</th><th class="text-left p-2">Pts próprios</th><th class="text-left p-2">Pts recebidos</th>
+            </tr></thead>
+            <tbody id="tbodyRankAssociacoes" class="divide-y divide-gray-800"></tbody>
+          </table>
+        </div>
+        <p class="text-[11px] text-gray-500 mt-2">Mesma regra do Painel Integrado (ranking das filiadas com anuidade): cada resultado vai para a associação de origem do atleta e só conta atleta com anuidade em dia. Kata em equipe conta uma vez para a associação. Desempate por ouros, pratas e bronzes.</p>
+        <div class="mt-3 flex flex-wrap items-center gap-3">
+          <button id="btnPublicarRankAssoc" type="button" onclick="publicarRankingAssociacoes()" class="bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs px-3 py-2 rounded-lg disabled:opacity-50" disabled>Publicar na carteirinha dos atletas</button>
+          <span id="statusRankAssoc" role="status" class="text-xs text-gray-400"></span>
+        </div>
       </div>
       <p id="rodapeRanking" class="text-[11px] text-gray-500 mt-2"></p>
     </div>
@@ -1732,13 +1750,63 @@ $('backupRankingCentral').addEventListener('change',async event=>{
     }
     function trocarAbaRanking(aba) {
       abaRankingAtual = aba;
-      const ids = { geral: 'abaRankGeral', M: 'abaRankM', F: 'abaRankF', assoc: 'abaRankAssoc', '60': 'abaRank60' };
+      const ids = { geral: 'abaRankGeral', M: 'abaRankM', F: 'abaRankF', assoc: 'abaRankAssoc', associacoes: 'abaRankAssociacoes', '60': 'abaRank60' };
       Object.entries(ids).forEach(([k, id]) => {
         $(id).className = 'px-3 py-2 rounded-lg font-semibold ' + (k === aba ? 'bg-sky-500 text-white' : 'bg-gray-800 border border-gray-700 text-gray-200');
       });
       $('selAssocRanking').classList.toggle('hidden', aba !== 'assoc');
       $('selSexoAssocRanking').classList.toggle('hidden', aba !== 'assoc');
-      renderRanking();
+      $('blocoRankAtletas').classList.toggle('hidden', aba === 'associacoes');
+      $('blocoRankAssociacoes').classList.toggle('hidden', aba !== 'associacoes');
+      if (aba === 'associacoes') renderRankingAssociacoes(); else renderRanking();
+    }
+    // ---- ranking das associações (regra do Painel Integrado, modo "com anuidade") ----
+    let rankAssocAtual = [], rankAssocBase = null;
+    const dataBR = iso => new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+    const dataISO = iso => new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    async function renderRankingAssociacoes() {
+      const tb = $('tbodyRankAssociacoes'), rodape = $('rodapeRanking'), status = $('statusRankAssoc'), botao = $('btnPublicarRankAssoc');
+      botao.disabled = true; status.textContent = ''; rodape.textContent = 'Calculando…'; $('rankingAtualizadoEm').textContent = '';
+      try {
+        const [{ calcularAssociacoes }, { pontuarHistorico }] = await Promise.all([import('./ranking-associacoes.js?v=1'), import('./ranking-historico.js?v=6')]);
+        const [hist, pub] = await Promise.all([
+          sb.from('ranking_historico_fikarj').select('dados,criado_em').order('criado_em', { ascending: false }).limit(1),
+          sb.from('ranking_associacoes_publicado').select('sigla,pos,total,atualizado_em')
+        ]);
+        if (hist.error) throw hist.error;
+        if (pub.error) throw pub.error;
+        if (!hist.data.length) { tb.replaceChildren(); rodape.textContent = 'Guarde o histórico do Painel Integrado (Resultados e ranking) para calcular o ranking das associações.'; return; }
+        const lista = calcularAssociacoes(pontuarHistorico(hist.data[0].dados), atletas, assocs);
+        rankAssocAtual = lista; rankAssocBase = hist.data[0].criado_em;
+        tb.replaceChildren(...lista.map(l => {
+          const tr = document.createElement('tr');
+          const cel = (txt, cls) => { const td = document.createElement('td'); td.className = 'p-2 ' + (cls || 'text-gray-300'); td.textContent = txt; return td; };
+          const nomeCel = cel('', 'text-gray-100'); const forte = document.createElement('b'); forte.textContent = l.sigla; nomeCel.append(forte, ' ' + (l.nome && l.nome !== l.sigla ? '· ' + l.nome : ''));
+          tr.append(cel(l.pos + 'º', 'font-mono text-gray-300'), nomeCel, cel(l.total.toLocaleString('pt-BR'), 'text-gray-100 font-bold'), cel(l.ouro), cel(l.prata), cel(l.bronze), cel(l.quarto), cel(l.resultados), cel(l.atletas), cel(l.proprios.toLocaleString('pt-BR')), cel(l.recebidos.toLocaleString('pt-BR')));
+          return tr;
+        }));
+        const pontuando = lista.filter(l => l.total > 0).length;
+        rodape.textContent = lista.length + ' associação(ões) · ' + pontuando + ' com pontos · ' + lista.reduce((n, l) => n + l.resultados, 0) + ' resultados contados.';
+        $('rankingAtualizadoEm').textContent = 'Calculado com o histórico guardado em ' + dataBR(rankAssocBase) + ' e o cadastro atual de anuidades.';
+        const pubMap = new Map(pub.data.map(p => [p.sigla, p]));
+        const igual = pub.data.length === lista.length && lista.every(l => { const p = pubMap.get(l.sigla); return p && p.pos === l.pos && Number(p.total) === l.total; });
+        status.textContent = !pub.data.length ? 'Ainda não publicado na carteirinha.' : igual ? 'Publicado na carteirinha (atualizado em ' + pub.data[0].atualizado_em.split('-').reverse().join('/') + ').' : 'A carteirinha está desatualizada em relação a este cálculo. Publique para atualizar.';
+        status.className = 'text-xs ' + (!pub.data.length || !igual ? 'text-amber-300' : 'text-emerald-300');
+        botao.disabled = igual;
+      } catch (e) {
+        rankAssocAtual = [];
+        tb.replaceChildren(); rodape.textContent = 'Não foi possível calcular o ranking das associações: ' + (e.message || e);
+      }
+    }
+    async function publicarRankingAssociacoes() {
+      if (!rankAssocAtual.length || !rankAssocBase) return;
+      const topo = rankAssocAtual.filter(l => l.total > 0).slice(0, 3).map(l => l.pos + 'º ' + l.sigla).join(', ');
+      if (!confirm('Publicar o ranking das associações na carteirinha de todos os atletas?\n\nTop 3: ' + topo + '\nBase: histórico guardado em ' + dataBR(rankAssocBase) + '.')) return;
+      const botao = $('btnPublicarRankAssoc'); botao.disabled = true;
+      const lote = rankAssocAtual.map(({ sigla, pos, total, ouro, prata, bronze, quarto, resultados }) => ({ sigla, pos, total, ouro, prata, bronze, quarto, resultados }));
+      const { error } = await sb.rpc('publicar_ranking_associacoes', { lote, p_atualizado_em: dataISO(rankAssocBase) });
+      if (error) { alert('Erro ao publicar o ranking das associações: ' + error.message); botao.disabled = false; return; }
+      await renderRankingAssociacoes();
     }
     let rankingListaAtual = [], rankingCampoPosAtual = '';
     function renderRanking() {
@@ -1843,6 +1911,18 @@ $('backupRankingCentral').addEventListener('change',async event=>{
       gerarPDFLista('Relação de Filiados FIKARJ', subtitulo, colunas, linhas, 'Relacao_Filiados_FIKARJ.pdf');
     }
     function exportarRankingPDF() {
+      if (abaRankingAtual === 'associacoes') {
+        if (!rankAssocAtual.length) return;
+        const fm = n => Number(n).toLocaleString('pt-BR');
+        const linhasA = rankAssocAtual.map(l => ({ pos: l.pos + 'º', assoc: l.sigla + (l.nome && l.nome !== l.sigla ? ' · ' + l.nome : ''), pontos: fm(l.total), ouro: l.ouro, prata: l.prata, bronze: l.bronze, quarto: l.quarto, res: l.resultados, atl: l.atletas }));
+        const colunasA = [
+          { titulo: 'Pos.', chave: 'pos', largura: 0.07 }, { titulo: 'Associação', chave: 'assoc', largura: 0.37 }, { titulo: 'Pontos', chave: 'pontos', largura: 0.10 },
+          { titulo: 'Ouro', chave: 'ouro', largura: 0.07 }, { titulo: 'Prata', chave: 'prata', largura: 0.07 }, { titulo: 'Bronze', chave: 'bronze', largura: 0.08 },
+          { titulo: '4º', chave: 'quarto', largura: 0.06 }, { titulo: 'Resultados', chave: 'res', largura: 0.10 }, { titulo: 'Atletas', chave: 'atl', largura: 0.08 }
+        ];
+        gerarPDFLista('Ranking das Associações FIKARJ 2026', 'Regra do Painel Integrado (com anuidade em dia) · histórico de ' + dataBR(rankAssocBase) + ' · gerado em ' + new Date().toLocaleDateString('pt-BR'), colunasA, linhasA, 'Ranking_Associacoes_FIKARJ.pdf');
+        return;
+      }
       if (!rankingListaAtual.length) { return; }
       const titulos = { geral: 'Ranking Geral FIKARJ', M: 'Ranking Geral Masculino', F: 'Ranking Geral Feminino', assoc: 'Ranking Geral da Associação ' + $('selAssocRanking').value, '60': 'Ranking 60+ (geral, masculino e feminino juntos)' };
       const sexoAssoc = $('selSexoAssocRanking').value;
