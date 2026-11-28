@@ -1762,6 +1762,7 @@ $('backupRankingCentral').addEventListener('change',async event=>{
     }
     // ---- ranking das associações (regra do Painel Integrado, modo "com anuidade") ----
     let rankAssocAtual = [], rankAssocBase = null;
+    const nomeSemSigla = l => String(l.nome).replace(new RegExp('\\s*\\(' + l.sigla.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\)\\s*$', 'i'), '');
     const dataBR = iso => new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
     const dataISO = iso => new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
     async function renderRankingAssociacoes() {
@@ -1781,7 +1782,7 @@ $('backupRankingCentral').addEventListener('change',async event=>{
         tb.replaceChildren(...lista.map(l => {
           const tr = document.createElement('tr');
           const cel = (txt, cls) => { const td = document.createElement('td'); td.className = 'p-2 ' + (cls || 'text-gray-300'); td.textContent = txt; return td; };
-          const nomeCel = cel('', 'text-gray-100'); const forte = document.createElement('b'); forte.textContent = l.sigla; nomeCel.append(forte, ' ' + (l.nome && l.nome !== l.sigla ? '· ' + l.nome : ''));
+          const nomeCel = cel('', 'text-gray-100'); const forte = document.createElement('b'); forte.textContent = l.sigla; nomeCel.append(forte, ' ' + (l.nome && l.nome !== l.sigla ? '· ' + nomeSemSigla(l) : ''));
           tr.append(cel(l.pos + 'º', 'font-mono text-gray-300'), nomeCel, cel(l.total.toLocaleString('pt-BR'), 'text-gray-100 font-bold'), cel(l.ouro), cel(l.prata), cel(l.bronze), cel(l.quarto), cel(l.resultados), cel(l.atletas), cel(l.proprios.toLocaleString('pt-BR')), cel(l.recebidos.toLocaleString('pt-BR')));
           return tr;
         }));
@@ -1914,7 +1915,7 @@ $('backupRankingCentral').addEventListener('change',async event=>{
       if (abaRankingAtual === 'associacoes') {
         if (!rankAssocAtual.length) return;
         const fm = n => Number(n).toLocaleString('pt-BR');
-        const linhasA = rankAssocAtual.map(l => ({ pos: l.pos + 'º', assoc: l.sigla + (l.nome && l.nome !== l.sigla ? ' · ' + l.nome : ''), pontos: fm(l.total), ouro: l.ouro, prata: l.prata, bronze: l.bronze, quarto: l.quarto, res: l.resultados, atl: l.atletas }));
+        const linhasA = rankAssocAtual.map(l => ({ pos: l.pos + 'º', assoc: l.sigla + (l.nome && l.nome !== l.sigla ? ' · ' + nomeSemSigla(l) : ''), pontos: fm(l.total), ouro: l.ouro, prata: l.prata, bronze: l.bronze, quarto: l.quarto, res: l.resultados, atl: l.atletas }));
         const colunasA = [
           { titulo: 'Pos.', chave: 'pos', largura: 0.07 }, { titulo: 'Associação', chave: 'assoc', largura: 0.37 }, { titulo: 'Pontos', chave: 'pontos', largura: 0.10 },
           { titulo: 'Ouro', chave: 'ouro', largura: 0.07 }, { titulo: 'Prata', chave: 'prata', largura: 0.07 }, { titulo: 'Bronze', chave: 'bronze', largura: 0.08 },
