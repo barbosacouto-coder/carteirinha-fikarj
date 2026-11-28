@@ -70,7 +70,6 @@
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-agenda">Agenda e responsabilidades</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-anuidades">Confirmar anuidades</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-descontos">Autorizar descontos 2027</a>
-    <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-midias">Central de Mídias</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-segundo-cerebro">Segundo Cérebro</a>
     <button type="button" onclick="abrirRanking()" class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800">Ver ranking publicado</button>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-ranking">Resultados e relatórios</a>
@@ -171,11 +170,6 @@
   </div>
 </details>
 
-<details id="presidencia-midias" class="my-4 rounded border border-gray-700 p-4 text-white">
-  <summary>Comunicação · Central de Mídias</summary>
-  <p class="mt-3 text-sm text-amber-200">Envio automático em homologação. O agendamento registra a pauta na fila.</p>
-  <div id="centralMidias" class="mt-4" role="region" aria-label="Central de Mídias"></div>
-</details>
 <details id="presidencia-visao-financeira" class="my-4 rounded border border-gray-700 p-4 text-white">
   <summary>Financeiro · Visão geral</summary>
   <div id="visaoFinanceiraConteudo" class="mt-4" role="region" aria-label="Visão financeira"></div>
@@ -1420,12 +1414,6 @@ $('backupRankingCentral').addEventListener('change',async event=>{
         (moduloSegundoCerebro ??= import('./segundo-cerebro.js?v=1')).then(({ iniciarSegundoCerebro }) => iniciarSegundoCerebro(sb))
           .catch(() => { $('segundoCerebroStatus').textContent = 'Não foi possível carregar o Segundo Cérebro.'; }),
         iniciarVisoesFinanceiras(),
-        Promise.all([import('./central-midias.js?v=publicar-agora'), import('./central-midias-arquivos.js')])
-          .then(([{ iniciarCentralMidias }, { iniciarArquivosMidias }]) => {
-            iniciarCentralMidias(sb);
-            iniciarArquivosMidias();
-          })
-          .catch(() => { $('centralMidias').textContent = 'Não foi possível carregar a Central de Mídias.'; }),
       ]);
     }
 
