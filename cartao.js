@@ -59,7 +59,16 @@ function ajustarTodosTextos() {
   if (cg) { cg.style.fontSize = ''; let t = parseFloat(getComputedStyle(cg).fontSize); while (cg.parentElement.scrollWidth > 440 && t > 6) { t -= 0.5; cg.style.fontSize = t + 'px'; } }
 }
 function regTxt(r) { return (r === null || r === undefined) ? '----' : String(r).padStart(4, '0'); }
-function linhaParaAtleta(l) { return { r: l.registro, n: l.nome, g: l.graduacao, e: l.estilo, d: l.associacao, dn: l.associacao_nome, s: l.anuidade, cnkb: l.cnkb, cargo: l.cargo, tok: l.qr_token, foto: l.foto_status === 'aprovada' ? l.foto_url : null }; }
+// Presidente de associação (lista da aba Presidentes): soma "PRESIDENTE DA <SIGLA>" ao cargo da carteirinha,
+// sem repetir quando o cargo já cita a presidência da própria associação.
+function cargoComPresidencia(cargo, sigla) {
+  const atual = String(cargo || '').trim();
+  if (!sigla) return atual;
+  const titulo = 'PRESIDENTE DA ' + String(sigla).trim().toUpperCase();
+  if (atual.toUpperCase().includes(titulo)) return atual;
+  return atual ? atual + ' · ' + titulo : titulo;
+}
+function linhaParaAtleta(l) { return { r: l.registro, n: l.nome, g: l.graduacao, e: l.estilo, d: l.associacao, dn: l.associacao_nome, s: l.anuidade, cnkb: l.cnkb, cargo: cargoComPresidencia(l.cargo, l.presidente_de), cargoFed: String(l.cargo || '').trim(), tok: l.qr_token, foto: l.foto_status === 'aprovada' ? l.foto_url : null }; }
 
 const _fotoBase64Cache = {};
 async function carregarFotoBase64(caminho) {
@@ -190,14 +199,15 @@ async function renderizarCartao(atleta) {
 
   const cargo = (atleta.cargo || '').trim();
   const tarja = $('cardTarja');
-  if (cargo) {
-    $('cardCargo').innerText = cargo;
-    $('boxCargoDiretoria').style.display = 'inline-block';
-    const pres = cargo.includes('PRESIDENTE') && !cargo.includes('VICE');
+  // a tarja continua refletindo só o cargo na Federação; a presidência da associação aparece na linha do cargo
+  const cargoFed = atleta.cargoFed !== undefined ? atleta.cargoFed : cargo;
+  $('cardCargo').innerText = cargo;
+  $('boxCargoDiretoria').style.display = cargo ? 'inline-block' : 'none';
+  if (cargoFed) {
+    const pres = cargoFed.includes('PRESIDENTE') && !cargoFed.includes('VICE');
     tarja.innerText = pres ? 'PRESIDENTE' : 'DIRETORIA';
     tarja.className = 'tarja ouro';
   } else {
-    $('boxCargoDiretoria').style.display = 'none';
     tarja.innerText = isPreta ? 'PROFESSOR' : 'ESTUDANTE';
     tarja.className = 'tarja ' + (isPreta ? 'prof' : 'est');
   }

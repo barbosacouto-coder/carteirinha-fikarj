@@ -70,7 +70,7 @@
     <div id="presidenteBox" class="hidden w-full max-w-3xl bg-gray-900/80 border border-sky-800 rounded-xl p-4 text-sm mb-6">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <p class="text-sky-300 text-xs uppercase tracking-wider">Área do presidente · <span id="presSigla"></span></p>
-        <button id="btnPresidente" type="button" class="bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs px-3 py-2 rounded-lg">Ver rankings da federação</button>
+        <button id="btnPresidente" type="button" class="bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs px-3 py-2 rounded-lg">Abrir área do presidente</button>
       </div>
       <div id="presConteudo" class="hidden mt-3">
         <div class="flex flex-wrap gap-2 text-xs mb-2">
@@ -79,6 +79,9 @@
           <button type="button" data-presaba="geral" class="presAba px-3 py-2 rounded-lg font-semibold">Geral FIKARJ</button>
           <button type="button" data-presaba="M" class="presAba px-3 py-2 rounded-lg font-semibold">Masculino</button>
           <button type="button" data-presaba="F" class="presAba px-3 py-2 rounded-lg font-semibold">Feminino</button>
+          <button type="button" data-presaba="filiados" class="presAba px-3 py-2 rounded-lg font-semibold">Filiados</button>
+          <button type="button" data-presaba="anuidades" class="presAba px-3 py-2 rounded-lg font-semibold">Anuidades</button>
+          <button type="button" data-presaba="curso" class="presAba px-3 py-2 rounded-lg font-semibold">Curso de Faixas Pretas</button>
         </div>
         <p id="presResumo" class="text-gray-300 text-xs mb-2"></p>
         <div class="overflow-x-auto border border-gray-800 rounded-xl">
@@ -276,7 +279,7 @@
       } else {
         rab.classList.add('hidden');
       }
-      presDados = null;
+      presDados = null; presAssoc = null;
       document.getElementById('presConteudo').classList.add('hidden');
       document.getElementById('presidenteBox').classList.toggle('hidden', !linha.presidente_de);
       document.getElementById('presSigla').textContent = linha.presidente_de || '';
@@ -301,7 +304,7 @@
     }
 
     // ---- área do presidente de associação ----
-    let presDados = null, presAba = 'minha';
+    let presDados = null, presAssoc = null, presAba = 'minha';
     const fmtN = n => Number(n ?? 0).toLocaleString('pt-BR');
     function presTabela(cols, linhas, destaque) {
       const cab = document.getElementById('presCab'), corpo = document.getElementById('presCorpo');
@@ -332,6 +335,30 @@
         resumo.textContent = d.associacoes.length ? 'Ranking das associações filiadas (regra do Painel Integrado, só atletas com anuidade em dia).' : 'O ranking das associações ainda não foi publicado pela federação.';
         presTabela([['Pos.', l => pos(l.pos)], ['Associação', l => l.sigla + (l.nome ? ' · ' + String(l.nome).replace(/\s*\([^)]*\)\s*$/, '') : '')], ['Pontos', l => fmtN(l.pontos)], ...medalhas, ['4º', l => l.quarto ?? 0], ['Resultados', l => l.resultados]], d.associacoes, l => l.sigla === d.sigla);
         rodape.textContent = d.associacoes[0]?.atualizado_em ? 'Atualizado em ' + d.associacoes[0].atualizado_em.split('-').reverse().join('/') + '.' : '';
+      } else if (presAba === 'filiados' || presAba === 'anuidades') {
+        const pa = presAssoc;
+        if (!pa) { resumo.textContent = 'Não foi possível carregar os dados da associação.'; presTabela([], []); rodape.textContent = ''; return; }
+        const sit = { em_dia_2027: 'Em dia (2027)', renovar_2027: 'Em dia em 2026 · renovar 2027', inativo: 'Inativo' };
+        const cols = [['Reg.', l => String(l.registro).padStart(4, '0')], ['Filiado', l => l.nome], ['Graduação', l => l.graduacao || ''], ['Anuidade', l => sit[l.situacao] || l.anuidade || '']];
+        const cont = s => pa.filiados.filter(l => l.situacao === s).length;
+        if (presAba === 'filiados') {
+          resumo.textContent = (pa.nome_associacao || pa.sigla) + ' · ' + pa.filiados.length + ' filiado(s) no cadastro da federação.';
+          presTabela(cols, pa.filiados);
+          rodape.textContent = cont('em_dia_2027') + ' com 2027 paga · ' + cont('renovar_2027') + ' em dia em 2026 (falta renovar 2027) · ' + cont('inativo') + ' inativo(s).';
+        } else {
+          const ordem = { inativo: 0, renovar_2027: 1 };
+          const pend = pa.filiados.filter(l => l.situacao !== 'em_dia_2027').sort((a, b) => ordem[a.situacao] - ordem[b.situacao] || a.nome.localeCompare(b.nome));
+          resumo.textContent = pend.length ? 'Pendências de anuidade: primeiro os inativos (anuidade vencida), depois quem está em dia em 2026 e ainda não renovou 2027.' : 'Nenhuma pendência: todos os filiados estão com a anuidade 2027 paga.';
+          presTabela(cols, pend, l => l.situacao === 'inativo');
+          rodape.textContent = cont('inativo') + ' inativo(s) e ' + cont('renovar_2027') + ' para renovar 2027. Para regularizar, procure a FIKARJ.';
+        }
+      } else if (presAba === 'curso') {
+        const pa = presAssoc;
+        if (!pa) { resumo.textContent = 'Não foi possível carregar os dados do curso.'; presTabela([], []); rodape.textContent = ''; return; }
+        const t = pa.curso_totais || {};
+        resumo.textContent = 'Andamento dos alunos da sua associação no Curso de Formação de Faixas Pretas (consulta). Detalhes de notas e parecer: aba "Meus Alunos" no site do curso.';
+        presTabela([['Aluno', l => l.nome], ['Faixa', l => l.faixa || ''], ['Aulas obrig.', l => l.aulas + '/' + (t.aulas ?? 0)], ['Avaliações aprov.', l => l.avaliacoes + '/' + (t.avaliacoes ?? 0)], ['Trabalhos aprov.', l => l.tarefas + '/' + (t.tarefas ?? 0) + (l.tarefas_enviadas > l.tarefas ? ' (' + (l.tarefas_enviadas - l.tarefas) + ' em análise)' : '')], ['Situação', l => l.concluido ? 'Concluído' : 'Em andamento']], pa.curso, l => l.concluido);
+        rodape.textContent = pa.curso.length + ' aluno(s) da associação no curso · ' + pa.curso.filter(l => l.concluido).length + ' concluído(s).';
       } else {
         const lista = presAba === 'geral' ? d.federacao : d.federacao.filter(l => l.sexo === presAba && l.pos_sexo).sort((a, b) => a.pos_sexo - b.pos_sexo);
         const campo = presAba === 'geral' ? 'pos' : 'pos_sexo';
@@ -339,16 +366,17 @@
         presTabela([['Pos.', l => pos(l[campo])], ['Atleta', l => l.nome], ['Associação', l => l.associacao || ''], ['Pontos', l => fmtN(l.pontos)], ...medalhas], lista, meu);
         rodape.textContent = lista.length + ' atleta(s) classificado(s). Em destaque, os atletas da sua associação.';
       }
-      if (d.atualizado_em && presAba !== 'associacoes') rodape.textContent += ' Ranking individual atualizado em ' + d.atualizado_em.split('-').reverse().join('/') + '.';
+      if (d.atualizado_em && !['associacoes', 'filiados', 'anuidades', 'curso'].includes(presAba)) rodape.textContent += ' Ranking individual atualizado em ' + d.atualizado_em.split('-').reverse().join('/') + '.';
     }
     document.getElementById('btnPresidente').addEventListener('click', async () => {
       const btn = document.getElementById('btnPresidente'), box = document.getElementById('presConteudo');
       if (presDados) { box.classList.toggle('hidden'); return; }
       btn.disabled = true; btn.textContent = 'Carregando...';
       const { data, error } = await sb.rpc('ranking_presidente', { p_cpf: cpfAtual, p_nasc: nascAtual });
-      btn.disabled = false; btn.textContent = 'Ver rankings da federação';
-      if (error || !data) { alert('Não foi possível carregar os rankings agora. Tente novamente.'); return; }
-      presDados = data; presAba = 'minha'; box.classList.remove('hidden'); presRender();
+      const assoc = error || !data ? null : await sb.rpc('presidente_painel_associacao', { p_cpf: cpfAtual, p_nasc: nascAtual });
+      btn.disabled = false; btn.textContent = 'Abrir área do presidente';
+      if (error || !data) { alert('Não foi possível carregar a área do presidente agora. Tente novamente.'); return; }
+      presDados = data; presAssoc = assoc && !assoc.error ? assoc.data : null; presAba = 'minha'; box.classList.remove('hidden'); presRender();
     });
     document.querySelectorAll('.presAba').forEach(b => b.addEventListener('click', () => { presAba = b.dataset.presaba; presRender(); }));
 

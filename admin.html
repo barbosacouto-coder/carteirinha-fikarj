@@ -755,7 +755,7 @@
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     import('./ranking-historico.js?v=6').then(({ iniciarHistoricoRanking }) => iniciarHistoricoRanking(sb, abrirPreviaHistorico, () => atletas))
       .catch(() => { document.getElementById('historicoRankingStatus').textContent = 'Não foi possível abrir o módulo de histórico.'; });
-    let atletas = [], assocs = [], editando = null, importPend = null;
+    let atletas = [], assocs = [], editando = null, importPend = null, presidentePorRegistro = new Map();
     const $ = id => document.getElementById(id);
     $('cadastrarEventoFinanceiro').addEventListener('submit', async event => {
       event.preventDefault();
@@ -1503,12 +1503,14 @@ $('backupRankingCentral').addEventListener('change',async event=>{
     }
 
     async function carregarCadastro() {
-      const [a, b] = await Promise.all([
+      const [a, b, pr] = await Promise.all([
         sb.from('atletas').select('*').order('nome').range(0, 4999),
-        sb.from('associacoes').select('*').order('sigla')
+        sb.from('associacoes').select('*').order('sigla'),
+        sb.from('presidentes_associacao').select('sigla,registro')
       ]);
       if (a.error || b.error) { $('aviso').textContent = 'Erro ao carregar dados.'; return; }
       atletas = a.data; assocs = b.data;
+      presidentePorRegistro = new Map((pr.error ? [] : pr.data).map(p => [p.registro, p.sigla]));
       if (acessoCarteirinhas || acessoAniversariantes) {
         const primeiraConsulta = !ultimaAtualizacaoCarteirinhas;
         ultimaAtualizacaoCarteirinhas = Date.now();
@@ -1709,7 +1711,7 @@ $('backupRankingCentral').addEventListener('change',async event=>{
     }
 
     function paraCartao(a) {
-      return linhaParaAtleta({ ...a, associacao_nome: mapNome()[a.associacao] });
+      return linhaParaAtleta({ ...a, associacao_nome: mapNome()[a.associacao], presidente_de: presidentePorRegistro.get(a.registro) || null });
     }
     function mostrarRankingAdmin(a) {
       const rb = $('rankingAdmin'), txtGeralMisto = $('rankingAdminGeralMisto'), txtGeral = $('rankingAdminGeral'), txtAssocMisto = $('rankingAdminAssocMisto'), txtAssoc = $('rankingAdminAssoc'), txt60 = $('rankingAdmin60'), aviso = $('rankingAdminAviso');
