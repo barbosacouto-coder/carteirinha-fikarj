@@ -115,7 +115,7 @@ export function iniciarPresidentesContatos(sb) {
     for (const c of contatos) {
       const cartao = texto('li', '', 'rounded-xl border border-slate-700 p-3');
       cartao.append(
-        texto('h3', `${c.associacao} (${c.sigla})`, 'font-semibold break-words'),
+        texto('h3', (c.associacao || '').includes(`(${c.sigla})`) ? c.associacao : `${c.associacao} (${c.sigla})`, 'font-semibold break-words'),
         texto('p', `Presidente: ${nomeProprio(c.presidente) || 'não localizado no cadastro'}`, 'text-sm text-slate-300 break-words')
       );
       const campos = texto('div', '', 'mt-2 grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]');

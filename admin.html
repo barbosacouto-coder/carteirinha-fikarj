@@ -1458,7 +1458,7 @@ $('backupRankingCentral').addEventListener('change',async event=>{
           .catch(() => { $('presidencia-agenda').querySelector('[role="status"]').textContent = 'Não foi possível carregar a agenda.'; }),
         (moduloSegundoCerebro ??= import('./segundo-cerebro.js?v=1')).then(({ iniciarSegundoCerebro }) => iniciarSegundoCerebro(sb))
           .catch(() => { $('segundoCerebroStatus').textContent = 'Não foi possível carregar o Segundo Cérebro.'; }),
-        (moduloPresidentes ??= import('./presidentes-contatos.js?v=1')).then(({ iniciarPresidentesContatos }) => iniciarPresidentesContatos(sb))
+        (moduloPresidentes ??= import('./presidentes-contatos.js?v=2')).then(({ iniciarPresidentesContatos }) => iniciarPresidentesContatos(sb))
           .catch(() => { $('presidencia-presidentes').querySelector('[data-pres="status"]').textContent = 'Não foi possível carregar os presidentes.'; }),
         iniciarVisoesFinanceiras(),
       ]);
