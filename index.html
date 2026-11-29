@@ -67,6 +67,26 @@
         <button onclick="sair()" class="bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 font-semibold px-4 py-2.5 rounded-xl text-sm">Sair</button>
       </div>
     </div>
+    <div id="presidenteBox" class="hidden w-full max-w-3xl bg-gray-900/80 border border-sky-800 rounded-xl p-4 text-sm mb-6">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="text-sky-300 text-xs uppercase tracking-wider">Área do presidente · <span id="presSigla"></span></p>
+        <button id="btnPresidente" type="button" class="bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs px-3 py-2 rounded-lg">Ver rankings da federação</button>
+      </div>
+      <div id="presConteudo" class="hidden mt-3">
+        <div class="flex flex-wrap gap-2 text-xs mb-2">
+          <button type="button" data-presaba="minha" class="presAba px-3 py-2 rounded-lg font-semibold">Minha associação</button>
+          <button type="button" data-presaba="associacoes" class="presAba px-3 py-2 rounded-lg font-semibold">Associações</button>
+          <button type="button" data-presaba="geral" class="presAba px-3 py-2 rounded-lg font-semibold">Geral FIKARJ</button>
+          <button type="button" data-presaba="M" class="presAba px-3 py-2 rounded-lg font-semibold">Masculino</button>
+          <button type="button" data-presaba="F" class="presAba px-3 py-2 rounded-lg font-semibold">Feminino</button>
+        </div>
+        <p id="presResumo" class="text-gray-300 text-xs mb-2"></p>
+        <div class="overflow-x-auto border border-gray-800 rounded-xl">
+          <table class="w-full text-xs"><thead id="presCab" class="bg-gray-950 text-gray-400 uppercase text-[10px]"></thead><tbody id="presCorpo" class="divide-y divide-gray-800"></tbody></table>
+        </div>
+        <p id="presRodape" class="text-[11px] text-gray-500 mt-2"></p>
+      </div>
+    </div>
     <div id="rankingAssocBox" class="hidden w-full max-w-xl bg-gray-900/80 border border-gray-800 rounded-xl p-4 text-sm text-center mb-6">
       <p class="text-gray-400 text-xs uppercase tracking-wider mb-1">Ranking das associações FIKARJ 2026</p>
       <p id="rankingAssocTexto" class="text-white font-bold"></p>
@@ -256,6 +276,10 @@
       } else {
         rab.classList.add('hidden');
       }
+      presDados = null;
+      document.getElementById('presConteudo').classList.add('hidden');
+      document.getElementById('presidenteBox').classList.toggle('hidden', !linha.presidente_de);
+      document.getElementById('presSigla').textContent = linha.presidente_de || '';
       const ativo = atletaAtivo(linha);
       document.getElementById('btnPDF').classList.toggle('hidden', !ativo);
       const aviso = document.getElementById('avisoInativo');
@@ -275,6 +299,58 @@
       await gerarPDFCartoes([atual], 'Carteirinha_FIKARJ_' + atual.n.replace(/\s+/g, '_') + '.pdf');
       btn.disabled = false;
     }
+
+    // ---- área do presidente de associação ----
+    let presDados = null, presAba = 'minha';
+    const fmtN = n => Number(n ?? 0).toLocaleString('pt-BR');
+    function presTabela(cols, linhas, destaque) {
+      const cab = document.getElementById('presCab'), corpo = document.getElementById('presCorpo');
+      const tr = document.createElement('tr');
+      cols.forEach(c => { const th = document.createElement('th'); th.className = 'text-left p-2'; th.textContent = c[0]; tr.appendChild(th); });
+      cab.replaceChildren(tr);
+      corpo.replaceChildren(...linhas.map(l => {
+        const r = document.createElement('tr');
+        if (destaque && destaque(l)) r.className = 'bg-sky-950/60';
+        cols.forEach(c => { const td = document.createElement('td'); td.className = 'p-2 text-gray-200'; td.textContent = c[1](l); r.appendChild(td); });
+        return r;
+      }));
+    }
+    function presRender() {
+      const d = presDados; if (!d) return;
+      document.querySelectorAll('.presAba').forEach(b => { b.className = 'presAba px-3 py-2 rounded-lg font-semibold ' + (b.dataset.presaba === presAba ? 'bg-sky-500 text-white' : 'bg-gray-800 border border-gray-700 text-gray-200'); });
+      const meu = l => l.associacao === d.sigla;
+      const medalhas = [['🥇', l => l.ouro ?? 0], ['🥈', l => l.prata ?? 0], ['🥉', l => l.bronze ?? 0]];
+      const sx = s => s === 'M' ? 'Masc.' : s === 'F' ? 'Fem.' : '—';
+      const pos = p => p ? p + 'º' : '—';
+      const resumo = document.getElementById('presResumo'), rodape = document.getElementById('presRodape');
+      const ma = d.associacoes.find(a => a.sigla === d.sigla);
+      if (presAba === 'minha') {
+        resumo.textContent = (d.nome_associacao || d.sigla) + (ma ? ' · ' + ma.pos + 'º lugar entre ' + d.associacoes.length + ' associações · ' + fmtN(ma.pontos) + ' pontos' : '');
+        presTabela([['Pos. assoc.', l => pos(l.pos)], ['Atleta', l => l.nome], ['Sexo', l => sx(l.sexo)], ['Pos. sexo assoc.', l => pos(l.pos_sexo)], ['Pos. FIKARJ', l => pos(l.pos_fed)], ['Pos. FIKARJ sexo', l => pos(l.pos_fed_sexo)], ['Pontos', l => fmtN(l.pontos)], ...medalhas, ['4º', l => l.quarto ?? 0], ['Eventos', l => l.eventos || '']], d.minha);
+        rodape.textContent = d.minha.length + ' atleta(s) com anuidade em dia e pontos no ranking.';
+      } else if (presAba === 'associacoes') {
+        resumo.textContent = d.associacoes.length ? 'Ranking das associações filiadas (regra do Painel Integrado, só atletas com anuidade em dia).' : 'O ranking das associações ainda não foi publicado pela federação.';
+        presTabela([['Pos.', l => pos(l.pos)], ['Associação', l => l.sigla + (l.nome ? ' · ' + String(l.nome).replace(/\s*\([^)]*\)\s*$/, '') : '')], ['Pontos', l => fmtN(l.pontos)], ...medalhas, ['4º', l => l.quarto ?? 0], ['Resultados', l => l.resultados]], d.associacoes, l => l.sigla === d.sigla);
+        rodape.textContent = d.associacoes[0]?.atualizado_em ? 'Atualizado em ' + d.associacoes[0].atualizado_em.split('-').reverse().join('/') + '.' : '';
+      } else {
+        const lista = presAba === 'geral' ? d.federacao : d.federacao.filter(l => l.sexo === presAba && l.pos_sexo).sort((a, b) => a.pos_sexo - b.pos_sexo);
+        const campo = presAba === 'geral' ? 'pos' : 'pos_sexo';
+        resumo.textContent = presAba === 'geral' ? 'Ranking geral individual da FIKARJ (masculino e feminino juntos).' : 'Ranking geral ' + (presAba === 'M' ? 'masculino' : 'feminino') + ' da FIKARJ.';
+        presTabela([['Pos.', l => pos(l[campo])], ['Atleta', l => l.nome], ['Associação', l => l.associacao || ''], ['Pontos', l => fmtN(l.pontos)], ...medalhas], lista, meu);
+        rodape.textContent = lista.length + ' atleta(s) classificado(s). Em destaque, os atletas da sua associação.';
+      }
+      if (d.atualizado_em && presAba !== 'associacoes') rodape.textContent += ' Ranking individual atualizado em ' + d.atualizado_em.split('-').reverse().join('/') + '.';
+    }
+    document.getElementById('btnPresidente').addEventListener('click', async () => {
+      const btn = document.getElementById('btnPresidente'), box = document.getElementById('presConteudo');
+      if (presDados) { box.classList.toggle('hidden'); return; }
+      btn.disabled = true; btn.textContent = 'Carregando...';
+      const { data, error } = await sb.rpc('ranking_presidente', { p_cpf: cpfAtual, p_nasc: nascAtual });
+      btn.disabled = false; btn.textContent = 'Ver rankings da federação';
+      if (error || !data) { alert('Não foi possível carregar os rankings agora. Tente novamente.'); return; }
+      presDados = data; presAba = 'minha'; box.classList.remove('hidden'); presRender();
+    });
+    document.querySelectorAll('.presAba').forEach(b => b.addEventListener('click', () => { presAba = b.dataset.presaba; presRender(); }));
 
     function sair() {
       atual = null; cpfAtual = null; nascAtual = null;

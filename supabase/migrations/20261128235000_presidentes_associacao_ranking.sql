@@ -1,0 +1,6 @@
+-- Área do presidente na carteirinha (aplicada no Supabase em 28/11/2026).
+-- Tabela presidentes_associacao (sigla -> registro do presidente), função ranking_presidente(cpf, nascimento)
+-- que devolve o ranking geral da federação, o das associações e o detalhado da associação do presidente,
+-- e a chave 'presidente_de' acrescentada ao retorno de login_atleta.
+-- Responsáveis tirados do Painel Integrado (filiadas.resp) e confirmados pelo presidente da FIKARJ.
+-- Texto completo idêntico ao aplicado via Supabase (migration presidentes_associacao_ranking).
