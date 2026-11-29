@@ -70,6 +70,7 @@
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-agenda">Agenda e responsabilidades</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-anuidades">Confirmar anuidades</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-descontos">Autorizar descontos 2027</a>
+    <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-presidentes">Presidentes · WhatsApp</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-segundo-cerebro">Segundo Cérebro</a>
     <button type="button" onclick="abrirRanking()" class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800">Ver ranking publicado</button>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-ranking">Resultados e relatórios</a>
@@ -130,6 +131,31 @@
     </fieldset>
   </form>
   <ul class="grid gap-2 sm:grid-cols-2"></ul>
+</details>
+
+<details id="presidencia-presidentes" class="my-4 rounded-xl border border-slate-700 bg-slate-900 p-4 text-white">
+  <summary class="cursor-pointer text-lg font-semibold">Presidentes das associações · contatos e WhatsApp</summary>
+  <div class="mt-4 space-y-4">
+    <p class="text-sm text-slate-300">Lista oficial de 14/10/2026, sem associações convidadas. O WhatsApp não permite envio automático gratuito: cada botão abre a conversa com a mensagem já escrita e você só toca em enviar. Os telefones ficam protegidos e só administradores logados os veem.</p>
+    <label class="block">
+      <span class="lbl">Mensagem (use {nome} para o primeiro nome e {associacao} para a associação)</span>
+      <textarea data-pres="mensagem" class="inp" rows="5" maxlength="1500" placeholder="Escreva aqui a mensagem que será enviada aos presidentes."></textarea>
+    </label>
+    <div class="flex flex-wrap gap-2">
+      <button type="button" data-pres="fila-iniciar" class="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-500">Enviar para todos (um por vez)</button>
+      <button type="button" data-pres="atualizar" class="rounded-lg border border-slate-600 px-3 py-2 text-slate-200 disabled:opacity-50">Atualizar lista</button>
+      <button type="button" data-pres="limpar" class="rounded-lg border border-slate-600 px-3 py-2 text-slate-200">Limpar marcações de "aberto"</button>
+    </div>
+    <div data-pres="fila" class="hidden rounded-xl border border-emerald-700 bg-slate-950/50 p-3">
+      <p data-pres="fila-info" role="status" class="mb-2 font-semibold"></p>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" data-pres="fila-proximo" class="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50">Abrir WhatsApp e passar ao próximo</button>
+        <button type="button" data-pres="fila-parar" class="rounded-lg border border-slate-600 px-3 py-2 text-slate-200">Parar fila</button>
+      </div>
+    </div>
+    <p data-pres="status" role="status" class="text-sm text-slate-300">Abra a seção para consultar os presidentes.</p>
+    <ul data-pres="lista" class="space-y-3"></ul>
+  </div>
 </details>
 
 <details id="presidencia-segundo-cerebro" class="my-4 rounded-xl border border-slate-700 bg-slate-900 p-4 text-white">
@@ -1389,6 +1415,7 @@ $('backupRankingCentral').addEventListener('change',async event=>{
     let moduloPresidencia;
     let moduloAgenda;
     let moduloSegundoCerebro;
+    let moduloPresidentes;
 
     function iniciarVisoesFinanceiras(podeOperar = true) {
       return Promise.all([
@@ -1431,6 +1458,8 @@ $('backupRankingCentral').addEventListener('change',async event=>{
           .catch(() => { $('presidencia-agenda').querySelector('[role="status"]').textContent = 'Não foi possível carregar a agenda.'; }),
         (moduloSegundoCerebro ??= import('./segundo-cerebro.js?v=1')).then(({ iniciarSegundoCerebro }) => iniciarSegundoCerebro(sb))
           .catch(() => { $('segundoCerebroStatus').textContent = 'Não foi possível carregar o Segundo Cérebro.'; }),
+        (moduloPresidentes ??= import('./presidentes-contatos.js?v=1')).then(({ iniciarPresidentesContatos }) => iniciarPresidentesContatos(sb))
+          .catch(() => { $('presidencia-presidentes').querySelector('[data-pres="status"]').textContent = 'Não foi possível carregar os presidentes.'; }),
         iniciarVisoesFinanceiras(),
       ]);
     }
