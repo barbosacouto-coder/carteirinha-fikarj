@@ -71,6 +71,7 @@
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-anuidades">Confirmar anuidades</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-descontos">Autorizar descontos 2027</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-presidentes">Presidentes · WhatsApp</a>
+    <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-exames">Exames de faixa</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-segundo-cerebro">Segundo Cérebro</a>
     <button type="button" onclick="abrirRanking()" class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800">Ver ranking publicado</button>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-ranking">Resultados e relatórios</a>
@@ -155,6 +156,16 @@
     </div>
     <p data-pres="status" role="status" class="text-sm text-slate-300">Abra a seção para consultar os presidentes.</p>
     <ul data-pres="lista" class="space-y-3"></ul>
+  </div>
+</details>
+
+<details id="presidencia-exames" class="my-4 rounded-xl border border-slate-700 bg-slate-900 p-4 text-white">
+  <summary class="cursor-pointer text-lg font-semibold">Exames de faixa · confirmar aprovados</summary>
+  <div class="mt-4 space-y-4">
+    <p class="text-sm text-slate-300">Exames agendados pelo cadastro central. A troca de faixa só acontece depois que a Presidência confirma quem foi aprovado e informa o documento que comprova o resultado. Desmarque quem não foi aprovado: continua agendado, sem troca.</p>
+    <button type="button" data-exames="atualizar" class="rounded-lg border border-slate-600 px-3 py-2 text-slate-200 disabled:opacity-50">Atualizar lista</button>
+    <p data-exames="status" role="status" class="text-sm text-slate-300">Abra a seção para consultar os exames programados.</p>
+    <div data-exames="lista" class="space-y-4"></div>
   </div>
 </details>
 
@@ -1415,7 +1426,7 @@ $('backupRankingCentral').addEventListener('change',async event=>{
     let moduloPresidencia;
     let moduloAgenda;
     let moduloSegundoCerebro;
-    let moduloPresidentes;
+    let moduloPresidentes, moduloExames;
 
     function iniciarVisoesFinanceiras(podeOperar = true) {
       return Promise.all([
@@ -1458,6 +1469,8 @@ $('backupRankingCentral').addEventListener('change',async event=>{
           .catch(() => { $('presidencia-agenda').querySelector('[role="status"]').textContent = 'Não foi possível carregar a agenda.'; }),
         (moduloSegundoCerebro ??= import('./segundo-cerebro.js?v=1')).then(({ iniciarSegundoCerebro }) => iniciarSegundoCerebro(sb))
           .catch(() => { $('segundoCerebroStatus').textContent = 'Não foi possível carregar o Segundo Cérebro.'; }),
+        (moduloExames ??= import('./exames-programados.js?v=1')).then(({ iniciarExamesProgramados }) => iniciarExamesProgramados(sb))
+          .catch(() => { $('presidencia-exames').querySelector('[data-exames="status"]').textContent = 'Não foi possível carregar os exames.'; }),
         (moduloPresidentes ??= import('./presidentes-contatos.js?v=2')).then(({ iniciarPresidentesContatos }) => iniciarPresidentesContatos(sb))
           .catch(() => { $('presidencia-presidentes').querySelector('[data-pres="status"]').textContent = 'Não foi possível carregar os presidentes.'; }),
         iniciarVisoesFinanceiras(),
