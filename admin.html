@@ -764,7 +764,7 @@
   </script>
   <script>
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    import('./ranking-historico.js?v=6').then(({ iniciarHistoricoRanking }) => iniciarHistoricoRanking(sb, abrirPreviaHistorico, () => atletas))
+    import('./ranking-historico.js?v=7').then(({ iniciarHistoricoRanking }) => iniciarHistoricoRanking(sb, abrirPreviaHistorico, () => atletas))
       .catch(() => { document.getElementById('historicoRankingStatus').textContent = 'Não foi possível abrir o módulo de histórico.'; });
     let atletas = [], assocs = [], editando = null, importPend = null, presidentePorRegistro = new Map();
     const $ = id => document.getElementById(id);
@@ -1813,7 +1813,7 @@ $('backupRankingCentral').addEventListener('change',async event=>{
       const tb = $('tbodyRankAssociacoes'), rodape = $('rodapeRanking'), status = $('statusRankAssoc'), botao = $('btnPublicarRankAssoc');
       botao.disabled = true; status.textContent = ''; rodape.textContent = 'Calculando…'; $('rankingAtualizadoEm').textContent = '';
       try {
-        const [{ calcularAssociacoes }, { pontuarHistorico }] = await Promise.all([import('./ranking-associacoes.js?v=1'), import('./ranking-historico.js?v=6')]);
+        const [{ calcularAssociacoes }, { pontuarHistorico }] = await Promise.all([import('./ranking-associacoes.js?v=2'), import('./ranking-historico.js?v=7')]);
         const [hist, pub] = await Promise.all([
           sb.from('ranking_historico_fikarj').select('dados,criado_em').order('criado_em', { ascending: false }).limit(1),
           sb.from('ranking_associacoes_publicado').select('sigla,pos,total,atualizado_em')
@@ -2128,7 +2128,7 @@ São usados os atletas que estão na lista da tela (respeita os filtros). Acima 
     }
 
     async function abrirPreviaHistorico(pontuados) {
-      const { calcularLote } = await import('./ranking-publicacao.js?v=3');
+      const { calcularLote } = await import('./ranking-publicacao.js?v=4');
       const { atletas: linhas, cadastro, sessenta } = calcularLote(pontuados, atletas);
       const registros = new Set(cadastro.map(a => a.Registro));
       const omitidos = atletas.filter(a => ativo(a) && (a.ranking_pontos != null || a.ranking_pos_60 != null) && !registros.has(a.registro));

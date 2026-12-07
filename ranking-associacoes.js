@@ -1,4 +1,4 @@
-import { chaveNome, chaveAssociacao } from './ranking-publicacao.js?v=3';
+import { chaveNome, chaveAssociacao, origemResultado } from './ranking-publicacao.js?v=4';
 
 // Ranking das associações: mesma regra do Painel Integrado, modo "Com anuidade" (rankRows('ativos')).
 // - cada resultado vai para a associação de origem do atleta (AFCDF credita a associação de origem);
@@ -21,7 +21,7 @@ export function calcularAssociacoes(pontuados, atletas, associacoes) {
   const nomes = new Map([...linhas.keys()].map(sigla => [sigla, new Set()]));
   for (const resultado of pontuados) {
     if (resultado.st && resultado.st !== 'A') continue;
-    const origem = chaveAssociacao(resultado.eq === 'AFCDF' ? resultado.or_ : resultado.eq);
+    const origem = origemResultado(resultado, cadastro.get(chaveNome(resultado.atl)) ?? []);
     const linha = linhas.get(origem);
     if (!linha) continue;
     const equipe = resultado.modalidade === 'Kata em equipe';

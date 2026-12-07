@@ -1,4 +1,4 @@
-import { eventos } from './ranking-categorias.js?v=3';
+import { eventos } from './ranking-categorias.js?v=4';
 
 export const chaveNome = texto => texto.normalize('NFD').replace(/\p{M}/gu, '').trim().replace(/\s+/g, ' ').toUpperCase();
 
@@ -24,7 +24,18 @@ function casarIntegrante(fragmento, cadastrados) {
 
 export function chaveAssociacao(sigla) {
   const chave = String(sigla ?? '').trim().toUpperCase();
-  return chave === 'AKATZUKI' ? 'AKATSUKI' : chave;
+  return chave === 'AKATZUKI' ? 'AKATSUKI' : chave === 'KGKVLC' ? 'KGK' : chave;
+}
+
+// A equipe STI permanece no resultado oficial; o credito no ranking da final
+// depende de vinculo unico, em dia, com GKDK ou KGK no cadastro vigente.
+export function origemResultado(resultado, associacoesAtivas = []) {
+  const equipe = chaveAssociacao(resultado.eq);
+  if (equipe === 'AFCDF') return chaveAssociacao(resultado.or_);
+  if (resultado.ev !== 'tca' || equipe !== 'STI') return equipe;
+  const destinos = [...new Set(associacoesAtivas.map(chaveAssociacao))]
+    .filter(sigla => sigla === 'GKDK' || sigla === 'KGK');
+  return destinos.length === 1 ? destinos[0] : null;
 }
 
 function novoResumo(atleta) {
@@ -64,7 +75,9 @@ export function calcularLote(pontuados, atletas) {
   const sessenta = new Map();
   for (const resultado of pontuados) {
     if (resultado.st && resultado.st !== 'A') continue;
-    const origem = resultado.eq === 'AFCDF' ? resultado.or_ : resultado.eq;
+    const inscritos = cadastro.get(chaveNome(resultado.atl)) ?? [];
+    const origem = origemResultado(resultado, inscritos.map(a => a.associacao));
+    if (!origem) continue;
     const evento = eventos[resultado.ev];
     if (!evento) throw new Error('Evento sem data cadastrada: ' + resultado.ev + '.');
     let creditados;
@@ -74,7 +87,7 @@ export function calcularLote(pontuados, atletas) {
       const casados = integrantesEquipe(resultado.atl).map(nome => casarIntegrante(nome, daAssociacao)).filter(Boolean);
       creditados = [...new Map(casados.map(a => [a.registro, a])).values()].filter(emDia);
     } else {
-      const candidatos = (cadastro.get(chaveNome(resultado.atl)) ?? []).filter(a => chaveAssociacao(a.associacao) === chaveAssociacao(origem));
+      const candidatos = inscritos.filter(a => chaveAssociacao(a.associacao) === origem);
       if (candidatos.length > 1) throw new Error('Há mais de um cadastro correspondente ao atleta ' + resultado.atl + '.');
       creditados = candidatos;
     }

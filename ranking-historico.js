@@ -1,5 +1,5 @@
 import { resumirRelatorio } from './ranking-relatorios.js?v=3';
-import categoriasBase, { eventos } from './ranking-categorias.js?v=3';
+import categoriasBase, { eventos } from './ranking-categorias.js?v=4';
 
 export function conferirHistorico(backup) {
   const resultados = backup?.P?.resultados;
