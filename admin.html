@@ -482,7 +482,7 @@
       <table class="w-full text-xs tabela-resp">
         <thead class="bg-gray-900 text-gray-400 uppercase text-[10px]"><tr>
           <th class="text-left p-2">Reg.</th><th class="text-left p-2">Nome</th><th class="text-left p-2">Associação</th>
-          <th class="text-left p-2">Graduação</th><th class="text-left p-2">Sexo</th><th class="text-left p-2">Anuidade</th><th class="text-left p-2">CNKB</th><th class="text-left p-2">Cargo</th><th></th>
+          <th class="text-left p-2">Graduação</th><th class="text-left p-2">Sexo</th><th class="text-left p-2">Anuidade</th><th class="text-left p-2">CNKB</th><th class="text-left p-2">Anuidade CNKB</th><th class="text-left p-2">Cargo</th><th></th>
         </tr></thead>
         <tbody id="tbody" class="divide-y divide-gray-800"></tbody>
       </table>
@@ -506,6 +506,7 @@
         <div><label class="lbl">Anuidade</label><select id="f_anuidade" class="inp"><option>2026</option><option>2027</option><option>Inativo</option></select></div>
         <div><label class="lbl">Sexo (para ranking)</label><select id="f_sexo" class="inp"><option value="">— não informado —</option><option value="M">Masculino</option><option value="F">Feminino</option></select></div>
         <div><label class="lbl">Registro CNKB</label><input id="f_cnkb" class="inp" placeholder="Nº 1829"></div>
+        <div><label class="lbl">Anuidade CNKB</label><select id="f_anuidade_cnkb" class="inp"><option value="">— não vinculado —</option><option>2026</option><option>2027</option><option>Inativo</option></select></div>
         <div class="md:col-span-2"><label class="lbl">Cargo na Federação</label><input id="f_cargo" class="inp" placeholder="(vazio se não tiver)"></div>
         <div class="md:col-span-2 bg-gray-950/60 border border-gray-800 rounded-lg p-3 flex items-start gap-3">
           <img id="f_fotoPreview" class="hidden w-14 h-[70px] object-cover rounded-lg border border-gray-700 flex-shrink-0" alt="Foto do atleta">
@@ -1597,7 +1598,9 @@ $('backupRankingCentral').addEventListener('change',async event=>{
         cel(a.associacao, '', 'Associação'); cel(a.graduacao, '', 'Graduação');
         cel(a.sexo === 'M' ? 'Masc.' : a.sexo === 'F' ? 'Fem.' : '—', a.sexo ? 'text-gray-300' : 'text-amber-400', 'Sexo');
         cel(a.anuidade, ativo(a) ? 'text-green-400 font-bold' : 'text-red-400 font-bold', 'Anuidade');
-        cel(a.cnkb, 'text-gray-400', 'CNKB'); cel(a.cargo, 'text-amber-300', 'Cargo');
+        cel(a.cnkb, 'text-gray-400', 'CNKB');
+        cel(a.anuidade_cnkb || '', a.anuidade_cnkb === '2027' ? 'text-green-400 font-bold' : a.anuidade_cnkb ? 'text-red-400 font-bold' : 'text-gray-500', 'Anuidade CNKB');
+        cel(a.cargo, 'text-amber-300', 'Cargo');
         cel(a.cpf ? '' : 'sem CPF', 'text-red-400', 'CPF');
         tr.onclick = () => abrir(a);
         tb.appendChild(tr);
@@ -1605,7 +1608,7 @@ $('backupRankingCentral').addEventListener('change',async event=>{
     }
 
     // ---- editar ----
-    const campos = ['registro', 'nome', 'cpf', 'nascimento', 'graduacao', 'estilo', 'data_exame', 'associacao', 'anuidade', 'sexo', 'cnkb', 'cargo'];
+    const campos = ['registro', 'nome', 'cpf', 'nascimento', 'graduacao', 'estilo', 'data_exame', 'associacao', 'anuidade', 'sexo', 'cnkb', 'anuidade_cnkb', 'cargo'];
     function abrir(a) {
       editando = a; $('msgModal').textContent = '';
       $('tituloModal').textContent = a ? 'Editar: ' + a.nome : 'Novo atleta';
@@ -1714,7 +1717,7 @@ $('backupRankingCentral').addEventListener('change',async event=>{
       const cpf = digitos(v('cpf')) || null;
       return { registro: v('registro') ? parseInt(v('registro'), 10) : null, nome: (v('nome') || '').toUpperCase(), cpf,
         nascimento: v('nascimento'), graduacao: v('graduacao'), estilo: v('estilo'), data_exame: v('data_exame'),
-        associacao: v('associacao'), anuidade: v('anuidade') || 'Inativo', sexo: v('sexo'), cnkb: v('cnkb'), cargo: v('cargo') ? v('cargo').toUpperCase() : null,
+        associacao: v('associacao'), anuidade: v('anuidade') || 'Inativo', sexo: v('sexo'), cnkb: v('cnkb'), anuidade_cnkb: v('anuidade_cnkb'), cargo: v('cargo') ? v('cargo').toUpperCase() : null,
         ranking_so_assoc: $('f_ranking_so_assoc').checked };
     }
 
