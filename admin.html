@@ -482,7 +482,7 @@
       <table class="w-full text-xs tabela-resp">
         <thead class="bg-gray-900 text-gray-400 uppercase text-[10px]"><tr>
           <th class="text-left p-2">Reg.</th><th class="text-left p-2">Nome</th><th class="text-left p-2">Associação</th>
-          <th class="text-left p-2">Graduação</th><th class="text-left p-2">Sexo</th><th class="text-left p-2">Anuidade</th><th class="text-left p-2">CNKB</th><th class="text-left p-2">Anuidade CNKB</th><th class="text-left p-2">Cargo</th><th></th>
+          <th class="text-left p-2">Graduação</th><th class="text-left p-2">Sexo</th><th class="text-left p-2">Anuidade FIKARJ</th><th class="text-left p-2">CNKB</th><th class="text-left p-2">Anuidade CNKB</th><th class="text-left p-2">Cargo</th><th></th>
         </tr></thead>
         <tbody id="tbody" class="divide-y divide-gray-800"></tbody>
       </table>
@@ -503,10 +503,10 @@
         <div><label class="lbl">Estilo</label><input id="f_estilo" class="inp"></div>
         <div><label class="lbl">Data do exame</label><input id="f_data_exame" type="date" class="inp"></div>
         <div><label class="lbl">Associação</label><select id="f_associacao" class="inp"></select></div>
-        <div><label class="lbl">Anuidade</label><select id="f_anuidade" class="inp"><option>2026</option><option>2027</option><option>Inativo</option></select></div>
+        <div><label class="lbl" for="f_anuidade">Anuidade FIKARJ</label><select id="f_anuidade" class="inp"><option>2026</option><option>2027</option><option>Inativo</option></select></div>
         <div><label class="lbl">Sexo (para ranking)</label><select id="f_sexo" class="inp"><option value="">— não informado —</option><option value="M">Masculino</option><option value="F">Feminino</option></select></div>
         <div><label class="lbl">Registro CNKB</label><input id="f_cnkb" class="inp" placeholder="Nº 1829"></div>
-        <div><label class="lbl">Anuidade CNKB</label><select id="f_anuidade_cnkb" class="inp"><option value="">— não vinculado —</option><option>2026</option><option>2027</option><option>Inativo</option></select></div>
+        <div><label class="lbl" for="f_anuidade_cnkb">Anuidade CNKB</label><select id="f_anuidade_cnkb" class="inp"><option value="">— não vinculado —</option><option>2026</option><option>2027</option><option>Inativo</option></select></div>
         <div class="md:col-span-2"><label class="lbl">Cargo na Federação</label><input id="f_cargo" class="inp" placeholder="(vazio se não tiver)"></div>
         <div class="md:col-span-2 bg-gray-950/60 border border-gray-800 rounded-lg p-3 flex items-start gap-3">
           <img id="f_fotoPreview" class="hidden w-14 h-[70px] object-cover rounded-lg border border-gray-700 flex-shrink-0" alt="Foto do atleta">
@@ -661,7 +661,7 @@
   const fields = {
     registro: ["REGISTRO", "REGISTRO FIKARJ"],
     nome: ["NOME", "NOME COMPLETO"],
-    anuidade: ["ANUIDADE"],
+    anuidade: ["ANUIDADE", "ANUIDADE FIKARJ"],
     cpf: ["CPF"],
     graduacao: ["GRADUACAO"],
     data_exame: ["DT EXAME", "DATA EXAME", "DATA DO EXAME"],
@@ -669,7 +669,7 @@
     nascimento: ["DT NASC", "DATA NASCIMENTO", "DATA DE NASCIMENTO", "NASCIMENTO"],
     associacao: ["ENTIDADE", "ASSOCIACAO", "SIGLA ASSOCIACAO"]
   };
-  const labels = {registro:"Registro",nome:"Nome",anuidade:"Anuidade",cpf:"CPF",graduacao:"Graduação",data_exame:"Data do exame",estilo:"Estilo",nascimento:"Nascimento",associacao:"Associação"};
+  const labels = {registro:"Registro",nome:"Nome",anuidade:"Anuidade FIKARJ",cpf:"CPF",graduacao:"Graduação",data_exame:"Data do exame",estilo:"Estilo",nascimento:"Nascimento",associacao:"Associação"};
   const normalize = value => String(value ?? "").trim().replace(/\s+/g, " ");
   const header = value => normalize(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[._]/g, " ").replace(/\s+/g," ").trim();
   function dateValue(value, date1904, spreadsheet) {
@@ -730,7 +730,7 @@
       if (row.nascimento > new Date().toISOString().slice(0,10)) errors.push({linha:i+1,motivo:"Nascimento em data futura."});
       for (const key of ["nome","graduacao","estilo","associacao"]) row[key] = row[key].toUpperCase();
       if (!row.associacao) warnings.push({linha:i+1,motivo:"Associação ausente."});
-      if (!/^(20\d{2}|inativo)$/i.test(row.anuidade)) warnings.push({linha:i+1,motivo:"Anuidade não reconhecida. "+row.anuidade});
+      if (!/^(20\d{2}|inativo)$/i.test(row.anuidade)) warnings.push({linha:i+1,motivo:"Anuidade FIKARJ não reconhecida. "+row.anuidade});
       rows.push(row);
     }
     return {rows,errors,warnings};
@@ -1598,7 +1598,7 @@ $('backupRankingCentral').addEventListener('change',async event=>{
         cel(a.nome, 'font-semibold text-gray-100', 'Nome');
         cel(a.associacao, '', 'Associação'); cel(a.graduacao, '', 'Graduação');
         cel(a.sexo === 'M' ? 'Masc.' : a.sexo === 'F' ? 'Fem.' : '—', a.sexo ? 'text-gray-300' : 'text-amber-400', 'Sexo');
-        cel(a.anuidade, ativo(a) ? 'text-green-400 font-bold' : 'text-red-400 font-bold', 'Anuidade');
+        cel(a.anuidade, ativo(a) ? 'text-green-400 font-bold' : 'text-red-400 font-bold', 'Anuidade FIKARJ');
         cel(a.cnkb, 'text-gray-400', 'CNKB');
         cel(a.anuidade_cnkb || '', a.anuidade_cnkb === '2027' ? 'text-green-400 font-bold' : a.anuidade_cnkb ? 'text-red-400 font-bold' : 'text-gray-500', 'Anuidade CNKB');
         cel(a.cargo, 'text-amber-300', 'Cargo');
@@ -1959,11 +1959,11 @@ $('backupRankingCentral').addEventListener('change',async event=>{
       }));
       const colunas = [
         { titulo: 'Reg.', chave: 'registro', largura: 0.07 },
-        { titulo: 'Nome', chave: 'nome', largura: 0.27 },
+        { titulo: 'Nome', chave: 'nome', largura: 0.25 },
         { titulo: 'Associação', chave: 'associacao', largura: 0.12 },
         { titulo: 'Graduação', chave: 'graduacao', largura: 0.17 },
         { titulo: 'Sexo', chave: 'sexo', largura: 0.08 },
-        { titulo: 'Anuidade', chave: 'anuidade', largura: 0.10 },
+        { titulo: 'Anuidade FIKARJ', chave: 'anuidade', largura: 0.12 },
         { titulo: 'CNKB', chave: 'cnkb', largura: 0.09 },
         { titulo: 'Cargo', chave: 'cargo', largura: 0.10 }
       ];

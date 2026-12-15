@@ -383,7 +383,7 @@
         const pa = presAssoc;
         if (!pa) { resumo.textContent = 'Não foi possível carregar os dados da associação.'; presTabela([], []); rodape.textContent = ''; return; }
         const sit = { em_dia_2027: 'Em dia (2027)', renovar_2027: 'Em dia em 2026 · renovar 2027', inativo: 'Inativo' };
-        const cols = [['Reg.', l => String(l.registro).padStart(4, '0')], ['Filiado', l => l.nome], ['Graduação', l => l.graduacao || ''], ['Anuidade', l => sit[l.situacao] || l.anuidade || '']];
+        const cols = [['Reg.', l => String(l.registro).padStart(4, '0')], ['Filiado', l => l.nome], ['Graduação', l => l.graduacao || ''], ['Anuidade FIKARJ', l => sit[l.situacao] || l.anuidade || '']];
         const cont = s => pa.filiados.filter(l => l.situacao === s).length;
         if (presAba === 'filiados') {
           resumo.textContent = (pa.nome_associacao || pa.sigla) + ' · ' + pa.filiados.length + ' filiado(s) no cadastro da federação.';
