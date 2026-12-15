@@ -7,8 +7,9 @@
 -- A confirmação já existente (2027, 62 pagamentos) é dividida em duas linhas,
 -- preservando titular e data da confirmação original.
 --
--- NÃO aplicar sem revisão: altera a chave primária de uma tabela em produção.
-BEGIN;
+-- Backup da confirmação original, antes da divisão.
+CREATE TABLE IF NOT EXISTS fikarj_protocolos.confirmacoes_anuidades_bkp_20261215 AS
+  SELECT * FROM fikarj_protocolos.confirmacoes_anuidades;
 
 ALTER TABLE fikarj_protocolos.confirmacoes_anuidades
   ADD COLUMN IF NOT EXISTS entidade text;
@@ -145,4 +146,3 @@ BEGIN
 END;
 $function$;
 
-COMMIT;
