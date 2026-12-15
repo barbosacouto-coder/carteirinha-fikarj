@@ -273,10 +273,21 @@
 <details id="presidencia-anuidades" class="my-4 rounded-xl border border-gray-700 bg-gray-900 p-4 text-white">
   <summary>Financeiro · Confirmação de anuidades pela Presidência</summary>
   <label class="block mt-3">Ano das anuidades <input id="anoConfirmacaoAnuidades" type="number" value="2027" class="rounded bg-gray-800 p-2"></label>
-  <button type="button" id="consultarAnuidadesPresidencia" class="my-3 rounded bg-gray-700 p-2">Conferir pagamentos</button>
-  <p id="statusAnuidadesPresidencia" role="status"></p>
-  <ol id="listaAnuidadesPresidencia" class="max-h-64 overflow-auto"></ol>
-  <button type="button" id="confirmarAnuidadesPresidencia" hidden class="mt-3 rounded bg-sky-700 p-2">Confirmar pela Presidência</button>
+  <p class="mt-2 text-sm text-gray-300">Anuidade FIKARJ e anuidade CNKB são cobranças distintas e têm confirmações separadas.</p>
+  <section id="presidencia-anuidades-fikarj" class="mt-4 rounded border border-gray-700 p-3">
+    <h3 class="font-semibold">Anuidade FIKARJ</h3>
+    <button type="button" id="consultarAnuidadesPresidenciaFikarj" class="my-3 rounded bg-gray-700 p-2">Conferir pagamentos FIKARJ</button>
+    <p id="statusAnuidadesPresidenciaFikarj" role="status"></p>
+    <ol id="listaAnuidadesPresidenciaFikarj" class="max-h-64 overflow-auto"></ol>
+    <button type="button" id="confirmarAnuidadesPresidenciaFikarj" hidden class="mt-3 rounded bg-sky-700 p-2">Confirmar anuidade FIKARJ pela Presidência</button>
+  </section>
+  <section id="presidencia-anuidades-cnkb" class="mt-4 rounded border border-gray-700 p-3">
+    <h3 class="font-semibold">Anuidade CNKB</h3>
+    <button type="button" id="consultarAnuidadesPresidenciaCnkb" class="my-3 rounded bg-gray-700 p-2">Conferir pagamentos CNKB</button>
+    <p id="statusAnuidadesPresidenciaCnkb" role="status"></p>
+    <ol id="listaAnuidadesPresidenciaCnkb" class="max-h-64 overflow-auto"></ol>
+    <button type="button" id="confirmarAnuidadesPresidenciaCnkb" hidden class="mt-3 rounded bg-sky-700 p-2">Confirmar anuidade CNKB pela Presidência</button>
+  </section>
 </details>
 <details id="presidencia-descontos" class="my-4 rounded-xl border border-gray-700 bg-gray-900 p-4 text-white">
   <summary>Financeiro · Autorizar desconto de arbitragem e mesa 2027</summary>
@@ -2268,37 +2279,44 @@ São usados os atletas que estão na lista da tela (respeita os filtros). Acima 
       await carregar();
     }
 
-    let anuidadesRevisadas = null;
-    async function consultarAnuidadesPresidencia(confirmar) {
-      const status = $('statusAnuidadesPresidencia');
-      const botao = $('confirmarAnuidadesPresidencia');
-      const consultar = $('consultarAnuidadesPresidencia');
+    // Anuidade FIKARJ e anuidade CNKB têm conferência e confirmação separadas.
+    const entidadesAnuidades = {
+      fikarj: {rotulo: 'FIKARJ', sufixo: 'Fikarj'},
+      cnkb: {rotulo: 'CNKB', sufixo: 'Cnkb'}
+    };
+    const anuidadesRevisadas = {};
+    async function consultarAnuidadesPresidencia(entidade, confirmar) {
+      const {rotulo, sufixo} = entidadesAnuidades[entidade];
+      const status = $('statusAnuidadesPresidencia' + sufixo);
+      const botao = $('confirmarAnuidadesPresidencia' + sufixo);
+      const consultar = $('consultarAnuidadesPresidencia' + sufixo);
       const ano = Number($('anoConfirmacaoAnuidades').value);
-      if (confirmar && anuidadesRevisadas?.ano !== ano) {
-        status.textContent = 'Confira os pagamentos deste ano primeiro.';
+      const revisado = anuidadesRevisadas[entidade];
+      if (confirmar && revisado?.ano !== ano) {
+        status.textContent = 'Confira os pagamentos de ' + rotulo + ' deste ano primeiro.';
         return;
       }
       botao.hidden = true;
       consultar.disabled = true;
       try {
         const {data,error} = await sb.rpc('confirmar_anuidades_presidencia', {
-          p_ano: ano, p_revisado: confirmar ? anuidadesRevisadas.pagamentos : null
+          p_ano: ano, p_entidade: entidade, p_revisado: confirmar ? revisado.pagamentos : null
         });
         if (error) throw error;
         const pagamentos = data.pagamentos;
-        anuidadesRevisadas = {ano, pagamentos};
-        $('listaAnuidadesPresidencia').replaceChildren(...pagamentos.map(p => {
+        anuidadesRevisadas[entidade] = {ano, pagamentos};
+        $('listaAnuidadesPresidencia' + sufixo).replaceChildren(...pagamentos.map(p => {
           const item = document.createElement('li');
-          const entidade = p.tipo === 'anuidade_cnkb' ? 'CNKB' : 'FIKARJ';
           const valor = Number(p.valor).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-          item.textContent = [entidade, p.matricula, p.nome, valor, p.data].join(' · ');
+          item.textContent = [rotulo, p.matricula, p.nome, valor, p.data].join(' · ');
           return item;
         }));
-        const cnkb = pagamentos.filter(p => p.tipo === 'anuidade_cnkb').length;
-        const resumo = cnkb + ' pagamentos CNKB e ' + (pagamentos.length-cnkb) + ' FIKARJ.';
+        const total = pagamentos.reduce((soma, p) => soma + Number(p.valor), 0)
+          .toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+        const resumo = pagamentos.length + ' pagamentos ' + rotulo + ' (' + total + ').';
         const registro = data.confirmacao;
         status.textContent = registro
-          ? resumo + (registro.mesmo_lote ? ' Confirmado pela Presidência em ' + new Date(registro.em).toLocaleString('pt-BR') + '.' : ' Já existe uma confirmação para um lote anterior deste ano.')
+          ? resumo + (registro.mesmo_lote ? ' Confirmado pela Presidência em ' + new Date(registro.em).toLocaleString('pt-BR') + '.' : ' Já existe uma confirmação de ' + rotulo + ' para um lote anterior deste ano.')
           : resumo;
         botao.hidden = !!registro || pagamentos.length === 0;
       } catch (erro) {
@@ -2307,8 +2325,11 @@ São usados os atletas que estão na lista da tela (respeita os filtros). Acima 
         consultar.disabled = false;
       }
     }
-    $('consultarAnuidadesPresidencia').onclick = () => consultarAnuidadesPresidencia(false);
-    $('confirmarAnuidadesPresidencia').onclick = () => consultarAnuidadesPresidencia(true);
+    for (const entidade of Object.keys(entidadesAnuidades)) {
+      const {sufixo} = entidadesAnuidades[entidade];
+      $('consultarAnuidadesPresidencia' + sufixo).onclick = () => consultarAnuidadesPresidencia(entidade, false);
+      $('confirmarAnuidadesPresidencia' + sufixo).onclick = () => consultarAnuidadesPresidencia(entidade, true);
+    }
     iniciar();
   </script>
 </body>
