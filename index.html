@@ -105,6 +105,21 @@
       <p id="rankingMedalhas" class="text-gray-400 text-xs mt-1"></p>
     </div>
     <div id="avisoInativo" class="hidden w-full max-w-xl bg-red-950/60 border border-red-800 text-red-200 rounded-xl p-4 text-sm text-center mb-6"></div>
+    <div id="anuidadeOk" class="hidden w-full max-w-xl bg-green-950/60 border border-green-700 text-green-100 rounded-xl p-4 text-sm text-center mb-6">
+      <p class="font-bold text-base">🥋 Parabéns! Sua anuidade FIKARJ 2027 está em dia.</p>
+    </div>
+    <div id="anuidadePix" class="hidden w-full max-w-xl bg-amber-950/50 border border-amber-700 text-amber-50 rounded-xl p-4 text-sm mb-6">
+      <p class="font-bold text-base mb-1">Anuidade FIKARJ 2027 em aberto</p>
+      <p id="anuidadePixValor" class="mb-1"></p>
+      <p id="anuidadePixDesconto" class="hidden text-xs text-amber-200 mb-2"></p>
+      <p class="mt-2 text-xs text-amber-200">Pague por Pix para a chave da federação:</p>
+      <div class="flex flex-wrap items-center gap-2 mt-1">
+        <code id="anuidadePixChave" class="bg-black/40 rounded px-2 py-1 text-base font-bold tracking-wide"></code>
+        <button type="button" id="anuidadePixCopiar" class="rounded-lg bg-amber-600 hover:bg-amber-500 text-black font-semibold px-3 py-1">Copiar chave</button>
+      </div>
+      <p id="anuidadePixRecebedor" class="text-xs text-amber-200 mt-1"></p>
+      <p class="text-xs text-amber-200 mt-2">Depois de pagar, envie o comprovante para a sua associação ou para a FIKARJ. A situação é atualizada após a conferência.</p>
+    </div>
     <div id="cartaoMount"></div>
 
     <div id="fotoSecao" class="hidden w-full max-w-xl bg-gray-900/80 border border-gray-800 rounded-xl p-4 text-sm mt-6">
@@ -155,7 +170,35 @@
       cpfAtual = cpfEl.value.replace(/\D/g, '');
       nascAtual = document.getElementById('nasc').value;
       mostrar(data);
+      mostrarAnuidade2027();
     });
+
+    async function mostrarAnuidade2027() {
+      const ok = document.getElementById('anuidadeOk');
+      const pix = document.getElementById('anuidadePix');
+      ok.classList.add('hidden'); pix.classList.add('hidden');
+      const { data, error } = await sb.rpc('portal_anuidade_2027', { p_cpf: cpfAtual, p_nasc: nascAtual });
+      if (error || !data) return;
+      if (data.em_dia) { ok.classList.remove('hidden'); return; }
+      const brl = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      const chave = String(data.pix_chave || '');
+      const cnpj = chave.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+      document.getElementById('anuidadePixValor').textContent = data.valor
+        ? 'Valor para ' + data.categoria + ': ' + brl(data.valor)
+        : 'Procure a FIKARJ para saber o valor da sua graduação.';
+      const desc = document.getElementById('anuidadePixDesconto');
+      desc.classList.toggle('hidden', !data.desconto);
+      if (data.desconto) desc.textContent = 'Valor reduzido (integral: ' + brl(data.valor_integral) + ') pela sua atuação em ' + data.atuacoes + ' dos ' + data.eventos + ' eventos FIKARJ de 2026.';
+      document.getElementById('anuidadePixChave').textContent = cnpj;
+      document.getElementById('anuidadePixRecebedor').textContent = 'Chave CNPJ · ' + (data.pix_recebedor || '');
+      const botao = document.getElementById('anuidadePixCopiar');
+      botao.onclick = async () => {
+        try { await navigator.clipboard.writeText(chave); botao.textContent = 'Chave copiada!'; }
+        catch { botao.textContent = 'Copie a chave acima'; }
+        setTimeout(() => { botao.textContent = 'Copiar chave'; }, 2500);
+      };
+      pix.classList.remove('hidden');
+    }
 
     function atualizarFotoUI(linha) {
       const statusEl = document.getElementById('fotoStatusMsg');
@@ -287,7 +330,7 @@
       document.getElementById('btnPDF').classList.toggle('hidden', !ativo);
       const aviso = document.getElementById('avisoInativo');
       aviso.classList.toggle('hidden', ativo);
-      aviso.textContent = 'Sua anuidade consta como inativa. Procure a sua associação ou a FIKARJ para regularizar e emitir a carteirinha.';
+      aviso.textContent = 'Sua anuidade consta como inativa. Regularize a anuidade 2027 pelo Pix abaixo para emitir a carteirinha.';
       document.getElementById('cartaoMount').classList.toggle('hidden', !ativo);
       document.getElementById('fotoSecao').classList.toggle('hidden', !ativo);
       if (ativo) {
@@ -382,6 +425,8 @@
 
     function sair() {
       atual = null; cpfAtual = null; nascAtual = null;
+      document.getElementById('anuidadeOk').classList.add('hidden');
+      document.getElementById('anuidadePix').classList.add('hidden');
       document.getElementById('formLogin').reset();
       mensagem('', false);
       document.getElementById('telaCartao').classList.add('hidden');
