@@ -48,6 +48,21 @@
     .card span { display: block; font-size: 12.5px; line-height: 1.45; color: var(--suave); }
     .card em { display: inline-block; margin-top: 8px; font-style: normal; font-size: 11px; font-weight: 700; color: var(--cor, var(--azul)); }
     .oculto { display: none !important; }
+    .subgrupo { margin: 4px 0 8px; font-size: 13px; font-weight: 700; color: var(--texto); }
+    .card button { all: unset; cursor: pointer; }
+    .vazio { color: var(--suave); font-size: 13px; margin: 0; }
+    .acoes { display: flex; gap: 8px; margin-top: 10px; }
+    .acoes button { border: 1px solid #374151; background: transparent; color: var(--suave); border-radius: 8px; padding: 5px 10px; font: 600 12px Montserrat, system-ui, sans-serif; cursor: pointer; }
+    .acoes button:hover { color: var(--texto); border-color: var(--azul); }
+    .envio { margin-top: 14px; background: var(--cartao); border: 1px solid var(--borda); border-radius: 12px; padding: 12px 16px; }
+    .envio summary { cursor: pointer; font-weight: 700; font-size: 14px; }
+    .envio .linha { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 12px; }
+    select { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #374151; background: #0f172a; color: var(--texto); font: 500 15px Montserrat, system-ui, sans-serif; }
+    .ok { color: #4ade80; }
+    #visor { position: fixed; inset: 0; z-index: 50; background: var(--fundo); display: flex; flex-direction: column; }
+    #visor .topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 3px solid var(--azul); }
+    #visor .topo strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #visor iframe { flex: 1; width: 100%; border: 0; background: #fff; }
     footer { padding: 18px 20px 24px; text-align: center; color: var(--suave); font-size: 12px; border-top: 1px solid var(--borda); }
     @media (max-width: 520px) {
       header h1 { font-size: 19px; }
@@ -105,6 +120,24 @@
         </div>
       </div>
 
+      <div class="grupo" style="--cor: var(--verde)" data-acesso="admin">
+        <h2>Painéis da federação</h2>
+        <div id="listaPaineis"><p class="vazio">Carregando painéis…</p></div>
+        <details class="envio">
+          <summary>Enviar ou atualizar um painel</summary>
+          <form id="formPainel">
+            <div class="linha">
+              <div><label for="arquivoPainel">Arquivo do painel (.html)</label><input id="arquivoPainel" type="file" accept=".html,.htm,text/html" required></div>
+              <div><label for="tituloPainel">Nome que aparece na central</label><input id="tituloPainel" type="text" maxlength="80" required></div>
+              <div><label for="grupoPainel">Grupo</label><select id="grupoPainel"></select></div>
+            </div>
+            <button class="botao largo" type="submit" id="enviarPainel">Enviar painel</button>
+            <p id="msgPainel" class="msg" role="status"></p>
+            <p class="vazio">Se já existir um painel com o mesmo nome no mesmo grupo, a versão nova substitui a antiga. Os arquivos ficam guardados numa área privada, que só a diretoria com login consegue abrir.</p>
+          </form>
+        </details>
+      </div>
+
       <div class="grupo" style="--cor: var(--verde)" data-acesso="financeiro">
         <h2>Financeiro</h2>
         <div class="grade">
@@ -142,6 +175,14 @@
     </section>
   </main>
 
+  <div id="visor" class="oculto" role="dialog" aria-modal="true" aria-labelledby="visorTitulo">
+    <div class="topo">
+      <strong id="visorTitulo"></strong>
+      <button id="fecharVisor" type="button" class="botao contorno">Fechar</button>
+    </div>
+    <iframe id="visorQuadro" title="Painel" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads allow-forms allow-modals"></iframe>
+  </div>
+
   <footer>Produzido por: Roosevelt Barbosa - Presidente da FIKARJ - Tel. (24) 98176-5707</footer>
 
   <script src="config.js"></script>
@@ -163,7 +204,131 @@
         $('quem').textContent = email + ' · ' + (acesso === 'admin' ? 'administrador' : 'financeiro');
         $('telaLogin').classList.add('oculto');
         $('telaCentral').classList.remove('oculto');
+        if (acesso === 'admin') carregarPaineis();
       }
+
+      // ---- Painéis guardados na área privada (Supabase Storage, bucket central-paineis) ----
+      const BUCKET = 'central-paineis';
+      const GRUPOS = {
+        ranking: 'Ranking e competições',
+        exames: 'Exames de faixa preta',
+        arbitragem: 'Arbitragem',
+        cadastro: 'Cadastro, carteirinhas e aniversariantes',
+        outros: 'Outros painéis'
+      };
+      let paineis = [];
+      Object.entries(GRUPOS).forEach(([valor, nome]) => $('grupoPainel').add(new Option(nome, valor)));
+
+      const slug = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'painel';
+      const dataBR = iso => { try { return new Date(iso).toLocaleDateString('pt-BR'); } catch (e) { return ''; } };
+      const novo = (tag, props) => Object.assign(document.createElement(tag), props || {});
+
+      async function lerIndice() {
+        const { data, error } = await sb.storage.from(BUCKET).download('indice.json');
+        if (error || !data) return [];
+        try { const lista = JSON.parse(await data.text()); return Array.isArray(lista) ? lista : []; } catch (e) { return []; }
+      }
+
+      async function salvarIndice(lista) {
+        const blob = new Blob([JSON.stringify(lista, null, 1)], { type: 'application/json' });
+        const { error } = await sb.storage.from(BUCKET).upload('indice.json', blob, { upsert: true, contentType: 'application/json' });
+        if (error) throw error;
+      }
+
+      async function carregarPaineis() {
+        paineis = await lerIndice();
+        desenharPaineis();
+      }
+
+      function desenharPaineis() {
+        const caixa = $('listaPaineis');
+        caixa.replaceChildren();
+        if (!paineis.length) {
+          caixa.append(novo('p', { className: 'vazio', textContent: 'Nenhum painel enviado ainda. Use "Enviar ou atualizar um painel" logo abaixo.' }));
+          return;
+        }
+        Object.entries(GRUPOS).forEach(([grupo, nomeGrupo]) => {
+          const doGrupo = paineis.filter(p => (GRUPOS[p.grupo] ? p.grupo : 'outros') === grupo)
+            .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR'));
+          if (!doGrupo.length) return;
+          caixa.append(novo('p', { className: 'subgrupo', textContent: nomeGrupo }));
+          const grade = novo('div', { className: 'grade' });
+          doGrupo.forEach(p => {
+            const card = novo('div', { className: 'card' });
+            const abrir = novo('button', { type: 'button' });
+            abrir.append(novo('strong', { textContent: p.titulo }), novo('span', { textContent: 'Atualizado em ' + dataBR(p.atualizado) }));
+            abrir.addEventListener('click', () => abrirPainel(p));
+            const acoes = novo('div', { className: 'acoes' });
+            const apagar = novo('button', { type: 'button', textContent: 'Remover' });
+            apagar.addEventListener('click', () => removerPainel(p));
+            acoes.append(apagar);
+            card.append(abrir, acoes);
+            grade.append(card);
+          });
+          caixa.append(grade);
+        });
+      }
+
+      async function abrirPainel(p) {
+        $('visorTitulo').textContent = p.titulo + ' · abrindo…';
+        $('visorQuadro').srcdoc = '';
+        $('visor').classList.remove('oculto');
+        const { data, error } = await sb.storage.from(BUCKET).download(p.caminho);
+        if (error || !data) { $('visorTitulo').textContent = p.titulo + ' · não foi possível abrir'; return; }
+        $('visorQuadro').srcdoc = await data.text();
+        $('visorTitulo').textContent = p.titulo;
+      }
+
+      $('fecharVisor').addEventListener('click', () => {
+        $('visor').classList.add('oculto');
+        $('visorQuadro').srcdoc = '';
+      });
+
+      async function removerPainel(p) {
+        if (!confirm('Remover "' + p.titulo + '" da central?')) return;
+        const { error } = await sb.storage.from(BUCKET).remove([p.caminho]);
+        if (error) { alert('Não foi possível remover o painel.'); return; }
+        const lista = (await lerIndice()).filter(x => x.caminho !== p.caminho);
+        try { await salvarIndice(lista); } catch (e) { alert('O arquivo foi removido, mas a lista não foi atualizada. Tente de novo.'); }
+        await carregarPaineis();
+      }
+
+      $('arquivoPainel').addEventListener('change', () => {
+        const arq = $('arquivoPainel').files[0];
+        if (arq && !$('tituloPainel').value.trim()) {
+          $('tituloPainel').value = arq.name.replace(/\.html?$/i, '').replace(/[_]+/g, ' ').trim().slice(0, 80);
+        }
+      });
+
+      $('formPainel').addEventListener('submit', async event => {
+        event.preventDefault();
+        const msg = $('msgPainel');
+        const arq = $('arquivoPainel').files[0];
+        const titulo = $('tituloPainel').value.trim();
+        const grupo = $('grupoPainel').value;
+        msg.className = 'msg';
+        if (!arq || !/\.html?$/i.test(arq.name)) { msg.textContent = 'Escolha um arquivo .html.'; return; }
+        if (!titulo) { msg.textContent = 'Dê um nome para o painel.'; return; }
+        const caminho = grupo + '/' + slug(titulo) + '.html';
+        $('enviarPainel').disabled = true;
+        msg.textContent = 'Enviando…';
+        try {
+          const { error } = await sb.storage.from(BUCKET).upload(caminho, arq, { upsert: true, contentType: 'text/html' });
+          if (error) throw error;
+          const lista = (await lerIndice()).filter(x => x.caminho !== caminho);
+          lista.push({ caminho, titulo, grupo, atualizado: new Date().toISOString() });
+          await salvarIndice(lista);
+          msg.className = 'msg ok';
+          msg.textContent = '"' + titulo + '" enviado.';
+          event.target.reset();
+          await carregarPaineis();
+        } catch (e) {
+          msg.textContent = 'Não foi possível enviar. Verifique se o arquivo tem menos de 30 MB e tente de novo.';
+        } finally {
+          $('enviarPainel').disabled = false;
+        }
+      });
 
       // Mesma regra do admin.html: tabela admins, ou perfil financeiro (pag_papel admin/consulta).
       async function verificarAcesso() {
