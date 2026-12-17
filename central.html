@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Central de Painéis · FIKARJ</title>
+  <link rel="manifest" href="manifest-admin.json">
+  <meta name="theme-color" content="#0b0f17">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/admin-favicon-32.png">
+  <link rel="apple-touch-icon" href="icons/admin-apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="pwa.js" defer></script>
+  <style>
+    :root {
+      --azul: #00AFEF; --verde: #009C37; --vermelho: #BC002D;
+      --fundo: #0b0f17; --cartao: #111827; --borda: #1f2937; --texto: #f3f4f6; --suave: #9ca3af;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: var(--fundo); color: var(--texto); font-family: Montserrat, system-ui, sans-serif; display: flex; flex-direction: column; }
+    .faixa { height: 6px; background: linear-gradient(90deg, var(--azul) 0 33.3%, var(--verde) 33.3% 66.6%, var(--vermelho) 66.6% 100%); }
+    header { display: flex; align-items: center; gap: 14px; padding: 16px 20px; max-width: 1100px; width: 100%; margin: 0 auto; }
+    header img { width: 52px; height: 52px; border-radius: 12px; }
+    header .sub { margin: 0; font-size: 12px; font-weight: 600; color: var(--azul); }
+    header h1 { margin: 2px 0 0; font-family: Cinzel, serif; font-size: 22px; font-weight: 800; }
+    main { flex: 1; width: 100%; max-width: 1100px; margin: 0 auto; padding: 0 20px 24px; }
+    .caixa-login { max-width: 380px; margin: 40px auto; background: var(--cartao); border: 1px solid var(--borda); border-radius: 16px; padding: 24px; }
+    .caixa-login h2 { margin: 0 0 4px; font-family: Cinzel, serif; font-size: 18px; }
+    .caixa-login p { margin: 0 0 16px; color: var(--suave); font-size: 13px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--suave); margin: 10px 0 4px; }
+    input { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #374151; background: #0f172a; color: var(--texto); font: 500 15px Montserrat, system-ui, sans-serif; }
+    input:focus { outline: 2px solid var(--azul); border-color: transparent; }
+    .botao { display: inline-block; border: 0; border-radius: 10px; padding: 11px 16px; background: var(--azul); color: #fff; font: 700 14px Montserrat, system-ui, sans-serif; cursor: pointer; text-decoration: none; }
+    .botao.largo { width: 100%; margin-top: 16px; }
+    .botao.contorno { background: transparent; border: 1px solid #374151; color: var(--texto); padding: 8px 12px; font-size: 13px; }
+    .msg { min-height: 18px; margin: 10px 0 0; font-size: 13px; color: #f87171; }
+    .barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 18px; }
+    .barra p { margin: 0; color: var(--suave); font-size: 13px; }
+    .grupo { margin: 0 0 22px; }
+    .grupo h2 { margin: 0 0 10px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--suave); display: flex; align-items: center; gap: 8px; }
+    .grupo h2::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--cor, var(--azul)); }
+    .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+    .card { display: block; text-decoration: none; color: var(--texto); background: var(--cartao); border: 1px solid var(--borda); border-left: 4px solid var(--cor, var(--azul)); border-radius: 12px; padding: 14px 16px; transition: border-color .15s, transform .15s; }
+    .card:hover, .card:focus-visible { border-color: var(--cor, var(--azul)); transform: translateY(-1px); outline: none; }
+    .card strong { display: block; font-size: 15px; margin-bottom: 4px; }
+    .card span { display: block; font-size: 12.5px; line-height: 1.45; color: var(--suave); }
+    .card em { display: inline-block; margin-top: 8px; font-style: normal; font-size: 11px; font-weight: 700; color: var(--cor, var(--azul)); }
+    .oculto { display: none !important; }
+    footer { padding: 18px 20px 24px; text-align: center; color: var(--suave); font-size: 12px; border-top: 1px solid var(--borda); }
+    @media (max-width: 520px) {
+      header h1 { font-size: 19px; }
+      .grade { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="faixa"></div>
+  <header>
+    <img src="icons/admin-icon-192.png" alt="FIKARJ">
+    <div>
+      <p class="sub">Federação Interestilos de Karate do Rio de Janeiro</p>
+      <h1>Central de Painéis</h1>
+    </div>
+  </header>
+
+  <main>
+    <!-- LOGIN -->
+    <section id="telaLogin" class="caixa-login oculto">
+      <h2>Acesso da diretoria</h2>
+      <p>Entre com o mesmo e-mail e senha do painel administrativo.</p>
+      <form id="formLogin">
+        <label for="email">E-mail</label>
+        <input id="email" type="email" required autocomplete="username">
+        <label for="senha">Senha</label>
+        <input id="senha" type="password" required autocomplete="current-password">
+        <button class="botao largo" type="submit">Entrar</button>
+        <p id="msgLogin" class="msg" role="status"></p>
+      </form>
+    </section>
+
+    <!-- CENTRAL -->
+    <section id="telaCentral" class="oculto">
+      <div class="barra">
+        <p id="quem"></p>
+        <button id="sair" type="button" class="botao contorno">Sair</button>
+      </div>
+
+      <div class="grupo" style="--cor: var(--azul)" data-acesso="admin">
+        <h2>Portal FIKARJ · administração</h2>
+        <div class="grade">
+          <a class="card" href="admin.html"><strong>Visão da Presidência</strong><span>Pendências da federação: documentos, cobranças, fotos e filiados.</span></a>
+          <a class="card" href="admin.html?modulo=carteirinhas"><strong>Carteirinhas e cadastro</strong><span>Atletas, carteirinhas digitais e importação de planilha.</span></a>
+          <a class="card" href="admin.html#presidencia-anuidades"><strong>Anuidades FIKARJ e CNKB</strong><span>Confirmar pagamentos das anuidades 2027.</span></a>
+          <a class="card" href="admin.html#presidencia-descontos"><strong>Descontos 2027</strong><span>Autorizar descontos de anuidade.</span></a>
+          <a class="card" href="admin.html#presidencia-secretaria"><strong>Secretaria e protocolos</strong><span>Documentos, protocolos e lotes da secretaria.</span></a>
+          <a class="card" href="admin.html#presidencia-presidentes"><strong>Presidentes · WhatsApp</strong><span>Contatos dos presidentes das associações filiadas.</span></a>
+          <a class="card" href="admin.html#presidencia-agenda"><strong>Agenda e responsabilidades</strong><span>Compromissos e responsáveis da federação.</span></a>
+          <a class="card" href="admin.html#presidencia-exames"><strong>Exames de faixa</strong><span>Exames programados.</span></a>
+          <a class="card" href="admin.html#presidencia-ranking"><strong>Resultados e relatórios</strong><span>Publicação do ranking no portal e relatórios.</span></a>
+          <a class="card" href="admin.html#presidencia-arbitragem"><strong>Arbitragem</strong><span>Lançamentos da arbitragem.</span></a>
+          <a class="card" href="admin.html?modulo=aniversariantes"><strong>Aniversariantes</strong><span>Aniversariantes entre os filiados.</span></a>
+          <a class="card" href="admin.html#presidencia-segundo-cerebro"><strong>Segundo Cérebro</strong><span>Anotações e registros da presidência.</span></a>
+        </div>
+      </div>
+
+      <div class="grupo" style="--cor: var(--verde)" data-acesso="financeiro">
+        <h2>Financeiro</h2>
+        <div class="grade">
+          <a class="card" href="admin.html#presidencia-visao-financeira"><strong>Visão financeira</strong><span>Entradas, cobranças e conciliação dos pagamentos.</span></a>
+        </div>
+      </div>
+
+      <div class="grupo" style="--cor: var(--vermelho)">
+        <h2>Ranking e competições</h2>
+        <div class="grade">
+          <a class="card" href="https://barbosacouto-coder.github.io/painel-fikarj/" target="_blank" rel="noopener"><strong>Ranking FIKARJ</strong><span>Painel Integrado FIKARJ 2026: rankings individuais e das associações.</span><em>Login próprio · abre em nova aba</em></a>
+        </div>
+      </div>
+
+      <div class="grupo" style="--cor: var(--azul)">
+        <h2>Curso de Formação de Faixas Pretas</h2>
+        <div class="grade">
+          <a class="card" href="https://barbosacouto-coder.github.io/curso-faixapreta-fikarj/admin/" target="_blank" rel="noopener"><strong>Administração do curso</strong><span>Alunos, aulas, avaliações, trabalhos e notas.</span><em>Login próprio · abre em nova aba</em></a>
+        </div>
+      </div>
+
+      <div class="grupo" style="--cor: var(--verde)">
+        <h2>Área do filiado</h2>
+        <div class="grade">
+          <a class="card" href="./" target="_blank" rel="noopener"><strong>Carteirinha do atleta</strong><span>A tela que o filiado vê ao entrar com CPF e data de nascimento.</span><em>Abre em nova aba</em></a>
+        </div>
+      </div>
+
+      <div class="grupo" style="--cor: var(--vermelho)">
+        <h2>Outros sistemas</h2>
+        <div class="grade">
+          <a class="card" href="https://fikarj.com.br/admin" target="_blank" rel="noopener"><strong>Painel fikarj.com.br</strong><span>Mantido por outra pessoa; o acesso é feito lá.</span><em>Login próprio · abre em nova aba</em></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>Produzido por: Roosevelt Barbosa - Presidente da FIKARJ - Tel. (24) 98176-5707</footer>
+
+  <script src="config.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      const $ = id => document.getElementById(id);
+      const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+      function mostrarLogin(mensagem) {
+        $('telaCentral').classList.add('oculto');
+        $('telaLogin').classList.remove('oculto');
+        $('msgLogin').textContent = mensagem || '';
+      }
+
+      function mostrarCentral(email, acesso) {
+        // acesso: 'admin' vê tudo; 'financeiro' vê o financeiro e os sistemas com login próprio.
+        document.querySelectorAll('[data-acesso="admin"]').forEach(el => el.classList.toggle('oculto', acesso !== 'admin'));
+        $('quem').textContent = email + ' · ' + (acesso === 'admin' ? 'administrador' : 'financeiro');
+        $('telaLogin').classList.add('oculto');
+        $('telaCentral').classList.remove('oculto');
+      }
+
+      // Mesma regra do admin.html: tabela admins, ou perfil financeiro (pag_papel admin/consulta).
+      async function verificarAcesso() {
+        const { data: s } = await sb.auth.getSession();
+        if (!s || !s.session) { mostrarLogin(); return; }
+        const email = s.session.user.email || '';
+        const { data: adm } = await sb.from('admins').select('email');
+        if (adm && adm.length) { mostrarCentral(email, 'admin'); return; }
+        const { data: papel } = await sb.rpc('pag_papel');
+        if (papel === 'admin' || papel === 'consulta') { mostrarCentral(email, 'financeiro'); return; }
+        await sb.auth.signOut();
+        mostrarLogin('Este usuário não tem permissão de acesso à central.');
+      }
+
+      $('formLogin').addEventListener('submit', async event => {
+        event.preventDefault();
+        $('msgLogin').textContent = '';
+        const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('senha').value });
+        if (error) { $('msgLogin').textContent = 'E-mail ou senha incorretos.'; return; }
+        $('senha').value = '';
+        verificarAcesso();
+      });
+
+      $('sair').addEventListener('click', async () => {
+        await sb.auth.signOut();
+        mostrarLogin();
+      });
+
+      verificarAcesso().catch(() => mostrarLogin('Não foi possível verificar o acesso. Tente de novo.'));
+    })();
+  </script>
+</body>
+</html>
