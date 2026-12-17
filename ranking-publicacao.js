@@ -24,7 +24,7 @@ function casarIntegrante(fragmento, cadastrados) {
 
 export function chaveAssociacao(sigla) {
   const chave = String(sigla ?? '').trim().toUpperCase();
-  return chave === 'AKATZUKI' ? 'AKATSUKI' : chave === 'KGKVLC' ? 'KGK' : chave;
+  return chave === 'AKATZUKI' ? 'AKATSUKI' : chave === 'KGK' ? 'KGK' : chave;
 }
 
 // A equipe STI permanece no resultado oficial; o credito no ranking da final
