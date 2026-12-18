@@ -76,7 +76,6 @@
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-arbitragem">Arbitragem</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="?modulo=carteirinhas">Carteirinhas</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="?modulo=aniversariantes">Aniversariantes</a>
-    <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="https://barbosacouto-coder.github.io/curso-faixapreta-fikarj/admin/">Administração do curso</a>
     <a class="rounded-lg border border-sky-400 px-3 py-2 font-semibold text-sky-100 hover:bg-slate-800" href="central.html">Central de painéis</a>
   </nav>
 </section>
@@ -263,7 +262,6 @@
 <section id="financeiroProcessosRegistro2027"></section>
 <details id="presidencia-ranking" class="my-4 rounded border border-gray-700 p-4 text-white">
   <summary>Resultados e ranking · Conferir histórico</summary>
-  <p class="my-2"><button type="button" onclick="abrirRanking()" class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800">Ver ranking publicado</button></p>
   <p class="my-2">Selecione um backup do Painel Integrado para conferir a estrutura e as contagens antes da migração.</p>
   <label>Backup do Painel Integrado <input type="file" id="historicoRankingArquivo" accept=".json,application/json"></label>
   <div class="my-2 flex flex-wrap gap-2">
@@ -313,12 +311,6 @@
 <button type="button" id="verLancamentosArbitragem" class="my-3 rounded border border-sky-400 px-4 py-2">Consultar lançamentos</button>
 <p id="statusLancamentosArbitragem" role="status"></p>
 <ul id="listaLancamentosArbitragem"></ul></details>
-<details class="my-4 rounded border border-gray-700 p-4 text-white"><summary>Arbitragem · Testar migração</summary>
-<p>Selecione o backup exportado do painel offline. A conferência roda no navegador.</p>
-<input id="backupArbitragemTeste" type="file" accept=".json">
-<button type="button" id="lerHistoricoArbitragem" class="mt-3 block rounded-lg border border-sky-400 bg-sky-700 px-4 py-2 font-semibold text-white hover:bg-sky-600 focus-visible:ring-2 focus-visible:ring-sky-300">Consultar histórico migrado</button>
-<pre id="historicoArbitragem" class="whitespace-pre-wrap" role="status"></pre>
-<pre id="resultadoArbitragemTeste" class="whitespace-pre-wrap" role="status"></pre></details>
     <button type="button" onclick="exportarCadastroRanking()" class="my-2 rounded bg-gray-800 px-3 py-2 text-white">Baixar cadastro para o ranking privado</button>
     <p id="statusCadastroRanking" role="status"></p>
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -327,7 +319,6 @@
         <button onclick="novo()" class="bg-sky-500 hover:bg-sky-600 text-white font-bold px-3 py-2 rounded-lg">+ Novo atleta</button>
         <label class="cursor-pointer bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 font-semibold px-3 py-2 rounded-lg">Importar planilha<input type="file" accept=".xlsx,.xls" class="hidden" onchange="lerPlanilha(event)"></label>
         <label class="cursor-pointer bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 font-semibold px-3 py-2 rounded-lg">Importar ranking<input type="file" accept=".xlsx,.xls" class="hidden" onchange="lerRanking(event)"></label>
-        <button onclick="abrirRanking()" class="bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 font-semibold px-3 py-2 rounded-lg">Ver rankings</button>
         <button onclick="abrirFotosPendentes()" class="bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 font-semibold px-3 py-2 rounded-lg">Fotos pendentes<span id="badgeFotosPendentes" class="hidden ml-1 bg-amber-500 text-black rounded-full px-1.5 text-[10px] font-bold"></span></button>
         <button onclick="sair()" class="bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 px-3 py-2 rounded-lg">Sair</button>
       </div>
@@ -816,40 +807,6 @@
       setTimeout(()=>URL.revokeObjectURL(url),1000);
       status.textContent = data.length + ' cadastros exportados para o ranking privado.';
     }
-$('lerHistoricoArbitragem').addEventListener('click',async ()=>{
-  const saida=$('historicoArbitragem');
-  saida.textContent='Consultando…';
-  try {
-    const {data,error}=await sb.rpc('arbitragem_historico_fikarj');
-    if(error || !data) throw Error('Histórico indisponível.');
-    const central = new Map(atletas.filter(a=>a.registro!=null).map(a=>[Number(a.registro),a]));
-    const vinculados = data.roster.filter(f=>central.has(Number(f.record))).length;
-    saida.textContent=Object.entries(conferirBackupArbitragem(data)).map(([k,v])=>k+': '+v).join('\n')
-      +'\nFiliados históricos com matrícula no cadastro central: '+vinculados;
-  } catch(e) { saida.textContent=e.message; }
-});
-function conferirBackupArbitragem(backup) {
-  const {state,roster} = backup;
-  if (!state || !Array.isArray(roster) || !['people','events','evaluations','payments','materials'].every(k=>Array.isArray(state[k]))) throw Error('Estrutura do backup inválida.');
-  const matriculas = roster.map(x=>Number(x.record));
-  if (matriculas.some(x=>!Number.isSafeInteger(x)||x<=0) || new Set(matriculas).size!==matriculas.length) throw Error('Matrículas inválidas ou duplicadas.');
-  if (state.events.some(e=>!Array.isArray(e.assignments))) throw Error('Escalas inválidas.');
-  const escala = state.events.flatMap(e=>e.assignments);
-  const unico = (lista,nome)=>Boolean(nome)&&lista.filter(x=>x.name===nome).length===1;
-  const divergencias = [...state.evaluations,...state.payments].filter(x=>!unico(state.people,x.person)||!unico(state.events,x.event)).length +
-    escala.filter(x=>!unico([...state.people,...roster],x.person)).length;
-  return {filiados:roster.length,pessoas:state.people.length,eventos:state.events.length,designações:escala.length,avaliações:state.evaluations.length,pagamentos:state.payments.length,materiais:state.materials.length,divergências:divergencias};
-}
-$('backupArbitragemTeste').addEventListener('change',async event=>{
-  const arquivo=event.target.files[0];
-  const saida=$('resultadoArbitragemTeste');
-  if (!arquivo) return;
-  try {
-    const resultado=conferirBackupArbitragem(JSON.parse((await arquivo.text()).replace(/^\uFEFF/,'')));
-    saida.textContent=(resultado.divergências?'Há vínculos para revisar.':'Conferência concluída.')+'\n'+Object.entries(resultado).map(([k,v])=>k+': '+v).join('\n');
-  } catch(e) { saida.textContent='Backup não validado. '+e.message; }
-});
-
 $('verLancamentosArbitragem').addEventListener('click', async () => {
   const {data,error} = await sb.rpc('arbitragem_lancamentos_recentes');
   const status = $('statusLancamentosArbitragem');
