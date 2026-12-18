@@ -46,3 +46,18 @@ test('desempate por ouro/prata/bronze e empate total divide a posição; todas a
   assert.deepEqual(r.slice(0, 2).map(l => l.pos), [1, 1]);
   assert.deepEqual(r.slice(2).map(l => l.pos), [3, 3]);
 });
+
+test('KOBAYASHI e SEI creditam a associacao de origem, como o AFCDF', async () => {
+  const { origemResultado } = await import('../ranking-publicacao.js');
+  for (const eq of ['AFCDF', 'KOBAYASHI', 'SEI']) assert.equal(origemResultado({ ev: 'cq', eq, or_: 'AAA' }, []), 'AAA');
+  assert.equal(origemResultado({ ev: 'cq', eq: 'BBB', or_: 'AAA' }, []), 'BBB');
+});
+
+test('categoria r9|62 pontua com peso de adulto', async () => {
+  const { pontuarHistorico } = await import('../ranking-historico.js');
+  const dados = { esquemas: { r9: { 1: 10 } }, pesos: { r9: { g: 1, a: 2 } }, k4: {}, catsExtra: [],
+    resultados: [{ id: 1, ev: 'r9', ck: 'r9|62', col: 1, atl: 'X' }, { id: 2, ev: 'r9', ck: 'r9|1', col: 1, atl: 'Y' }] };
+  const [a, b] = pontuarHistorico(dados);
+  assert.equal(a.pontos, 20);
+  assert.equal(b.pontos, 10);
+});

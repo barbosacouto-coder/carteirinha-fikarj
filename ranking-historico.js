@@ -36,7 +36,9 @@ export function pontuarHistorico(dados) {
       ? 3
       : resultado.col;
     const base = dados.esquemas?.[resultado.ev]?.[colocacao];
-    const peso = dados.pesos?.[resultado.ev]?.[idadeMinima != null && idadeMinima >= 18 ? 'a' : 'g'] ?? 1;
+    // Categoria 062 do 9o SEMEL Resende (PCD 16-99) tem peso de adulto por decisao da diretoria (como no Painel Integrado).
+    const adulto = (idadeMinima != null && idadeMinima >= 18) || resultado.ck === 'r9|62';
+    const peso = dados.pesos?.[resultado.ev]?.[adulto ? 'a' : 'g'] ?? 1;
     if (!Number.isFinite(base) || !Number.isFinite(peso)) {
       throw new Error('Pontuação inválida no evento ' + resultado.ev + '.');
     }

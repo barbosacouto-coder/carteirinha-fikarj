@@ -1,4 +1,4 @@
-import { chaveNome, chaveAssociacao, origemResultado } from './ranking-publicacao.js?v=4';
+import { chaveNome, chaveAssociacao, origemResultado } from './ranking-publicacao.js?v=5';
 
 // Ranking das associações: mesma regra do Painel Integrado, modo "Com anuidade" (rankRows('ativos')).
 // - cada resultado vai para a associação de origem do atleta (AFCDF credita a associação de origem);

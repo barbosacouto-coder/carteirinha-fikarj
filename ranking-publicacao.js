@@ -29,9 +29,12 @@ export function chaveAssociacao(sigla) {
 
 // A equipe STI permanece no resultado oficial; o credito no ranking da final
 // depende de vinculo unico, em dia, com GKDK ou KGK no cadastro vigente.
+const EQUIPES_AGREGADORAS = ['AFCDF', 'KOBAYASHI', 'SEI'];
+
 export function origemResultado(resultado, associacoesAtivas = []) {
   const equipe = chaveAssociacao(resultado.eq);
-  if (equipe === 'AFCDF') return chaveAssociacao(resultado.or_);
+  // Mesma regra do Painel Integrado (AGREG): equipes agregadoras creditam a associacao de origem.
+  if (EQUIPES_AGREGADORAS.includes(equipe)) return chaveAssociacao(resultado.or_);
   if (resultado.ev !== 'tca' || equipe !== 'STI') return equipe;
   const destinos = [...new Set(associacoesAtivas.map(chaveAssociacao))]
     .filter(sigla => sigla === 'GKDK' || sigla === 'KGK');
