@@ -3,6 +3,7 @@ const hoje = () => new Intl.DateTimeFormat('sv-SE', {timeZone:'America/Sao_Paulo
 
 export function iniciarCnkb2027(sb, obterAtletas) {
   const secao = document.createElement('details');
+  secao.dataset.aba = 'anuidades';
   secao.className = 'my-4 rounded-xl border border-gray-700 bg-gray-900 p-4 text-white';
   secao.innerHTML = `
     <summary>Financeiro · Anuidade e repasses CNKB 2027</summary>

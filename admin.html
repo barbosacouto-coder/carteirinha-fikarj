@@ -22,7 +22,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/admin-favicon-32.png">
   <script src="pwa.js" defer></script>
-  <style>.inp{width:100%;background:#030712;border:1px solid #374151;border-radius:.6rem;padding:.55rem .75rem;color:#fff;font-size:.8rem}.inp:focus{outline:none;border-color:#0ea5e9}.lbl{display:block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#9ca3af;margin-bottom:.25rem}</style>
+  <style>.inp{width:100%;background:#030712;border:1px solid #374151;border-radius:.6rem;padding:.55rem .75rem;color:#fff;font-size:.8rem}.inp:focus{outline:none;border-color:#0ea5e9}#fin-abas>[data-aba]{display:none}#fin-abas[data-ativa=visao]>[data-aba=visao],#fin-abas[data-ativa=lancar]>[data-aba=lancar],#fin-abas[data-ativa=conciliacao]>[data-aba=conciliacao],#fin-abas[data-ativa=anuidades]>[data-aba=anuidades],#fin-abas[data-ativa=descontos]>[data-aba=descontos],#fin-abas[data-ativa=processos]>[data-aba=processos]{display:block}#fin-abas>details[data-aba]>summary{display:none}#fin-abas>details[data-aba]{margin-top:.75rem}.lbl{display:block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#9ca3af;margin-bottom:.25rem}</style>
 </head>
 <body class="min-h-screen py-6 px-4">
 
@@ -167,15 +167,19 @@
   </div>
 </details>
 
-<details id="presidencia-visao-financeira" class="my-4 rounded border border-gray-700 p-4 text-white">
+<section id="presidencia-financeiro-abas" class="my-4 rounded-xl border border-slate-700 p-4 text-white">
+<h2 class="text-lg font-semibold">Financeiro</h2>
+<div id="fin-abas-barra" role="tablist" aria-label="Áreas do financeiro" class="mt-3 flex flex-wrap gap-2 text-sm"></div>
+<div id="fin-abas">
+<details data-aba="visao" id="presidencia-visao-financeira" class="my-4 rounded border border-gray-700 p-4 text-white">
   <summary>Financeiro · Visão geral</summary>
   <div id="visaoFinanceiraConteudo" class="mt-4" role="region" aria-label="Visão financeira"></div>
 </details>
-<details id="presidencia-conciliacao" class="my-4 rounded border border-gray-700 p-4 text-white">
+<details data-aba="conciliacao" id="presidencia-conciliacao" class="my-4 rounded border border-gray-700 p-4 text-white">
   <summary>Financeiro · Conciliação e estornos</summary>
   <div id="financeiroAjustes" class="mt-4" role="region" aria-label="Conciliação e estornos"></div>
 </details>
-<details id="presidencia-financeiro" class="my-4 rounded border border-gray-700 p-4 text-white">
+<details data-aba="lancar" id="presidencia-financeiro" class="my-4 rounded border border-gray-700 p-4 text-white">
   <summary>Financeiro · Lançar pagamentos</summary>
   <details class="my-3 rounded border border-gray-700 p-3">
     <summary>Cadastrar evento ou curso no financeiro</summary>
@@ -230,7 +234,7 @@
     <p id="statusPagamentoPortal" role="status" class="whitespace-pre-line"></p>
   </form>
 </details>
-<details id="presidencia-anuidades" class="my-4 rounded-xl border border-gray-700 bg-gray-900 p-4 text-white">
+<details data-aba="anuidades" id="presidencia-anuidades" class="my-4 rounded-xl border border-gray-700 bg-gray-900 p-4 text-white">
   <summary>Financeiro · Confirmação de anuidades pela Presidência</summary>
   <label class="block mt-3">Ano das anuidades <input id="anoConfirmacaoAnuidades" type="number" value="2027" class="rounded bg-gray-800 p-2"></label>
   <p class="mt-2 text-sm text-gray-300">Anuidade FIKARJ e anuidade CNKB são cobranças distintas e têm confirmações separadas.</p>
@@ -249,7 +253,7 @@
     <button type="button" id="confirmarAnuidadesPresidenciaCnkb" hidden class="mt-3 rounded bg-sky-700 p-2">Confirmar anuidade CNKB pela Presidência</button>
   </section>
 </details>
-<details id="presidencia-descontos" class="my-4 rounded-xl border border-gray-700 bg-gray-900 p-4 text-white">
+<details data-aba="descontos" id="presidencia-descontos" class="my-4 rounded-xl border border-gray-700 bg-gray-900 p-4 text-white">
   <summary>Financeiro · Autorizar desconto de arbitragem e mesa 2027</summary>
   <form id="autorizarDesconto2027" class="mt-3 grid gap-3">
     <label>Matrícula <input name="registro" type="number" min="1" required class="inp"></label>
@@ -259,7 +263,9 @@
     <p role="status"></p>
   </form>
 </details>
-<section id="financeiroProcessosRegistro2027"></section>
+<section data-aba="processos" id="financeiroProcessosRegistro2027"></section>
+</div>
+</section>
 <details id="presidencia-ranking" class="my-4 rounded border border-gray-700 p-4 text-white">
   <summary>Resultados e ranking · Conferir histórico</summary>
   <p class="my-2">Selecione um backup do Painel Integrado para conferir a estrutura e as contagens antes da migração.</p>
@@ -835,6 +841,7 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
       if (!id.startsWith('presidencia-')) return;
       const alvo = $(id);
       if (!alvo) return;
+      ativarAbaFinanceira(alvo);
       if (alvo instanceof HTMLDetailsElement) alvo.open = true;
       alvo.scrollIntoView({ block: 'start' });
       (alvo.querySelector('summary') || alvo).focus({ preventScroll: true });
@@ -848,6 +855,21 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
     let moduloPresidencia;
     let moduloAgenda;
     let moduloPresidentes, moduloExames;
+
+    const ABAS_FIN = [['visao','Visão geral'],['lancar','Lançar pagamentos'],['conciliacao','Conciliação e estornos'],['anuidades','Anuidades'],['descontos','Descontos 2027'],['processos','Processos Dan e Dangai']];
+    function ativarAbaFinanceira(alvo) {
+      const caixa = $('fin-abas');
+      const filho = alvo && caixa && alvo.closest ? alvo.closest('#fin-abas > [data-aba]') : null;
+      if (!filho) return;
+      caixa.dataset.ativa = filho.dataset.aba;
+      $('fin-abas-barra').querySelectorAll('button').forEach(b => { const on = b.dataset.aba === filho.dataset.aba; b.setAttribute('aria-selected', on); b.className = 'rounded-lg border px-3 py-2 ' + (on ? 'border-sky-400 bg-sky-900 text-white' : 'border-slate-600 text-sky-200 hover:bg-slate-800'); });
+    }
+    (function montarAbasFinanceiras() {
+      const barra = $('fin-abas-barra'), caixa = $('fin-abas');
+      caixa.querySelectorAll('details[data-aba]').forEach(d => { d.open = true; });
+      ABAS_FIN.forEach(([id, rotulo]) => { const b = document.createElement('button'); b.type = 'button'; b.role = 'tab'; b.dataset.aba = rotulo && id; b.textContent = rotulo; b.addEventListener('click', () => ativarAbaFinanceira(caixa.querySelector('[data-aba="' + id + '"]'))); barra.append(b); });
+      ativarAbaFinanceira(caixa.querySelector('[data-aba="visao"]'));
+    })();
 
     function iniciarVisoesFinanceiras(podeOperar = true) {
       return Promise.all([
