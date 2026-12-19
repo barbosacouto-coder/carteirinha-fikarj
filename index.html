@@ -56,6 +56,34 @@
   </section>
 
   <!-- CARTEIRINHA -->
+  <!-- AUTORIZACAO DE USO DE IMAGEM (obrigatorio responder; as duas respostas liberam o acesso) -->
+  <section id="telaImagem" class="hidden w-full max-w-2xl bg-gray-900/90 border border-gray-800 rounded-2xl p-6 shadow-2xl">
+    <h2 class="text-white font-bold text-lg mb-1">Autorização de Uso de Imagem</h2>
+    <p class="text-gray-400 text-xs mb-4">Leia o texto abaixo e escolha uma opção para continuar. A autorização é opcional: recusar não afeta a sua participação nem o acesso à carteirinha.</p>
+    <div class="bg-gray-950 border border-gray-800 rounded-xl p-4 text-sm text-gray-300 space-y-3 max-h-72 overflow-y-auto">
+      <p><strong class="text-white">Finalidade e canais.</strong> A FIKARJ poderá fotografar e filmar o(a) participante neste exame e usar sua imagem para divulgar o evento e fazer publicidade institucional da Federação em seu site, perfis oficiais em redes sociais e materiais impressos próprios. Não estão autorizados usos promocionais próprios de terceiros, venda das imagens ou publicidade de produtos de patrocinadores.</p>
+      <p><strong class="text-white">Prazo e gratuidade.</strong> A autorização vale por 12 meses a partir do aceite, sem pagamento. O público poderá ver as imagens e as plataformas tratá-las para exibir as publicações. Os dados de identificação deste termo não serão publicados.</p>
+      <p><strong class="text-white">Revogação e direitos.</strong> A autorização é opcional. Recusar ou revogar não afeta a participação no exame. A FIKARJ, controladora dos dados, recebe pedidos de revogação, acesso, correção ou eliminação pelo e-mail federacaofikarj@gmail.com.</p>
+      <p>A FIKARJ cessará o uso e retirará as imagens dos canais que controla após a revogação ou o fim do prazo. A revogação não invalida usos anteriores lícitos. Cópias de terceiros ou impressos já distribuídos podem não ser recuperáveis.</p>
+    </div>
+    <form id="formImagem" class="mt-4 space-y-3">
+      <p class="text-xs font-semibold text-gray-300 uppercase tracking-wider">Uso da imagem para as finalidades acima — marque uma opção</p>
+      <label class="flex items-center gap-2 text-sm text-gray-200"><input type="radio" name="imgResp" value="sim" class="accent-sky-500"> Autorizo</label>
+      <label class="flex items-center gap-2 text-sm text-gray-200"><input type="radio" name="imgResp" value="nao" class="accent-sky-500"> Não autorizo</label>
+      <div id="imgResponsavel" class="hidden space-y-3 border-t border-gray-800 pt-3">
+        <p class="text-xs text-amber-400">Participante menor de 18 anos: informe o responsável legal. Abaixo de 16 anos, o responsável decide pelo participante. Aos 16 ou 17 anos, a decisão deve ser tomada em conjunto. Se o(a) menor não quiser aparecer em fotos ou vídeos, essa escolha deve ser respeitada.</p>
+        <input id="imgRespNome" placeholder="Nome completo do responsável legal" maxlength="120" class="w-full bg-gray-950 border border-gray-700 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-sky-500">
+        <input id="imgRespCpf" inputmode="numeric" maxlength="14" placeholder="CPF do responsável (000.000.000-00)" class="w-full bg-gray-950 border border-gray-700 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-sky-500">
+      </div>
+      <p id="imgMsg" class="text-xs min-h-[1rem]"></p>
+      <div class="flex gap-2">
+        <button id="btnImagem" type="submit" disabled class="flex-1 bg-sky-500 hover:bg-sky-600 disabled:opacity-40 text-white font-bold px-4 py-3 rounded-xl text-sm transition">Confirmar e continuar</button>
+        <button id="btnImagemCancelar" type="button" class="hidden bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 font-semibold px-4 py-3 rounded-xl text-sm">Voltar</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- CARTEIRINHA -->
   <section id="telaCartao" class="hidden w-full flex flex-col items-center">
     <div class="w-full max-w-4xl flex flex-col md:flex-row gap-3 items-center justify-between mb-6">
       <div>
@@ -66,6 +94,11 @@
         <button id="btnPDF" onclick="baixar()" class="bg-gradient-to-r from-red-600 via-green-600 to-sky-600 text-white font-bold px-6 py-2.5 rounded-xl text-sm shadow-lg">Baixar Carteirinha (PDF)</button>
         <button onclick="sair()" class="bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 font-semibold px-4 py-2.5 rounded-xl text-sm">Sair</button>
       </div>
+    </div>
+    <div id="imagemBox" class="w-full max-w-xl bg-gray-900/80 border border-gray-800 rounded-xl p-4 text-sm text-center mb-6">
+      <p class="text-gray-400 text-xs uppercase tracking-wider mb-1">Autorização de uso de imagem</p>
+      <p id="imagemTexto" class="text-white font-bold"></p>
+      <button type="button" onclick="abrirImagem(true)" class="mt-2 text-sky-400 hover:text-sky-300 text-xs underline">Alterar minha resposta</button>
     </div>
     <div id="portalTccAviso" class="hidden w-full max-w-xl bg-gray-900/90 border border-sky-800 rounded-xl p-4 text-center mb-5">
       <p class="text-white font-semibold">Avaliação do TCC disponível</p>
@@ -186,12 +219,90 @@
       if (!data) { mensagem('CPF ou data de nascimento não conferem com o cadastro.', true); return; }
       cpfAtual = cpfEl.value.replace(/\D/g, '');
       nascAtual = document.getElementById('nasc').value;
+      linhaAtual = data;
+      btn.disabled = true; mensagem('Verificando...', false);
+      const st = await sb.rpc('imagem_status', { p_cpf: cpfAtual, p_nasc: nascAtual });
+      btn.disabled = false;
+      if (st.error || !st.data) { mensagem('Não foi possível concluir o acesso agora. Tente novamente.', true); return; }
+      imagemStatus = st.data;
+      if (imagemStatus.pendente) abrirImagem(false); else concluirEntrada(data);
+    });
+
+    function concluirEntrada(data) {
       mostrar(data);
       const tccDialog = document.getElementById('portalTccDialog');
       document.getElementById('portalTccAviso').classList.toggle('hidden', data.tcc_disponivel !== true);
       if (data.tcc_exibir === true && typeof tccDialog.showModal === 'function' && !tccDialog.open) tccDialog.showModal();
       mostrarAnuidade2027();
+    }
+
+    // ---- Autorizacao de uso de imagem (responder e obrigatorio; as duas respostas liberam o acesso) ----
+    const IMAGEM_VERSAO = 'imagem-v1-2026-12';
+    let linhaAtual = null, imagemStatus = null, imagemVoltar = false;
+
+    function atletaMenor() {
+      const n = new Date(nascAtual + 'T00:00:00'), h = new Date();
+      let idade = h.getFullYear() - n.getFullYear();
+      if (h.getMonth() < n.getMonth() || (h.getMonth() === n.getMonth() && h.getDate() < n.getDate())) idade--;
+      return idade < 18;
+    }
+
+    function abrirImagem(podeVoltar) {
+      imagemVoltar = podeVoltar;
+      document.getElementById('telaLogin').classList.add('hidden');
+      document.getElementById('telaCartao').classList.add('hidden');
+      document.getElementById('telaImagem').classList.remove('hidden');
+      document.getElementById('formImagem').reset();
+      document.getElementById('imgMsg').textContent = '';
+      document.getElementById('btnImagem').disabled = true;
+      document.getElementById('imgResponsavel').classList.toggle('hidden', !atletaMenor());
+      document.getElementById('btnImagemCancelar').classList.toggle('hidden', !podeVoltar);
+      window.scrollTo(0, 0);
+    }
+
+    document.getElementById('btnImagemCancelar').addEventListener('click', () => {
+      document.getElementById('telaImagem').classList.add('hidden');
+      document.getElementById('telaCartao').classList.remove('hidden');
     });
+    document.querySelectorAll('input[name="imgResp"]').forEach(r =>
+      r.addEventListener('change', () => { document.getElementById('btnImagem').disabled = false; }));
+    document.getElementById('imgRespCpf').addEventListener('input', e => {
+      const d = e.target.value.replace(/\D/g, '').slice(0, 11);
+      e.target.value = d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+    });
+
+    document.getElementById('formImagem').addEventListener('submit', async e => {
+      e.preventDefault();
+      const msg = document.getElementById('imgMsg');
+      const resp = document.querySelector('input[name="imgResp"]:checked');
+      if (!resp) { msg.textContent = 'Marque Autorizo ou Não autorizo.'; msg.className = 'text-xs min-h-[1rem] text-red-400'; return; }
+      const menor = atletaMenor();
+      const rNome = document.getElementById('imgRespNome').value.trim();
+      const rCpf = document.getElementById('imgRespCpf').value.replace(/\D/g, '');
+      if (menor && (rNome.length < 5 || rCpf.length !== 11)) {
+        msg.textContent = 'Informe o nome completo e o CPF do responsável legal.'; msg.className = 'text-xs min-h-[1rem] text-red-400'; return;
+      }
+      const btn = document.getElementById('btnImagem');
+      btn.disabled = true; msg.textContent = 'Salvando...'; msg.className = 'text-xs min-h-[1rem] text-sky-400';
+      const { data, error } = await sb.rpc('imagem_registrar', {
+        p_cpf: cpfAtual, p_nasc: nascAtual, p_autoriza: resp.value === 'sim', p_versao: IMAGEM_VERSAO,
+        p_resp_nome: menor ? rNome : null, p_resp_cpf: menor ? rCpf : null
+      });
+      btn.disabled = false;
+      if (error || !data) { msg.textContent = 'Não foi possível salvar agora. Tente novamente.'; msg.className = 'text-xs min-h-[1rem] text-red-400'; return; }
+      imagemStatus = data;
+      document.getElementById('telaImagem').classList.add('hidden');
+      if (imagemVoltar) { atualizarImagemUI(); document.getElementById('telaCartao').classList.remove('hidden'); }
+      else concluirEntrada(linhaAtual);
+    });
+
+    function atualizarImagemUI() {
+      const s = imagemStatus;
+      if (!s || s.autoriza === null) return;
+      const ate = new Date(s.valido_ate).toLocaleDateString('pt-BR');
+      document.getElementById('imagemTexto').textContent =
+        (s.autoriza ? 'Você autorizou o uso da imagem' : 'Você não autorizou o uso da imagem') + ' · válido até ' + ate;
+    }
 
     async function mostrarAnuidade2027() {
       const ok = document.getElementById('anuidadeOk');
@@ -289,6 +400,7 @@
       document.getElementById('telaLogin').classList.add('hidden');
       document.getElementById('telaCartao').classList.remove('hidden');
       document.getElementById('saudacao').textContent = linha.nome;
+      atualizarImagemUI();
       const rb = document.getElementById('rankingBox');
       const txtGeralMisto = document.getElementById('rankingTextoGeralMisto');
       const txtGeral = document.getElementById('rankingTextoGeral');
@@ -447,7 +559,8 @@
       const tccDialog = document.getElementById('portalTccDialog');
       if(tccDialog.open) tccDialog.close();
       document.getElementById('portalTccAviso').classList.add('hidden');
-      atual = null; cpfAtual = null; nascAtual = null;
+      atual = null; cpfAtual = null; nascAtual = null; linhaAtual = null; imagemStatus = null;
+      document.getElementById('telaImagem').classList.add('hidden');
       document.getElementById('anuidadeOk').classList.add('hidden');
       document.getElementById('anuidadePix').classList.add('hidden');
       document.getElementById('formLogin').reset();
