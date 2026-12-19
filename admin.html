@@ -296,10 +296,6 @@
   </form>
   <button type="button" id="preverPublicacaoHistorico" disabled class="rounded bg-sky-700 px-3 py-2 disabled:opacity-50">Recalcular e revisar publicação</button>
 </details>
-<details class="my-4 rounded border border-gray-700 p-4 text-white"><summary>Ranking privado · Atualizar cadastro do backup</summary>
-<label>Backup do ranking <input type="file" id="backupRankingCentral" accept=".json"></label>
-<p id="statusBackupRankingCentral" role="status"></p>
-<button id="baixarBackupRankingCentral" type="button" hidden>Baixar cópia atualizada</button></details>
 <details id="presidencia-arbitragem" class="my-4 rounded border border-gray-700 p-4 text-white"><summary>Arbitragem · Novos lançamentos</summary>
 <form id="formLancarArbitragem" class="mt-3 grid gap-2">
 <label>Tipo <select name="tipo" class="bg-gray-800"><option>Escala</option><option>Avaliação</option><option>Pagamento</option></select></label>
@@ -311,7 +307,6 @@
 <button type="button" id="verLancamentosArbitragem" class="my-3 rounded border border-sky-400 px-4 py-2">Consultar lançamentos</button>
 <p id="statusLancamentosArbitragem" role="status"></p>
 <ul id="listaLancamentosArbitragem"></ul></details>
-    <button type="button" onclick="exportarCadastroRanking()" class="my-2 rounded bg-gray-800 px-3 py-2 text-white">Baixar cadastro para o ranking privado</button>
     <p id="statusCadastroRanking" role="status"></p>
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
       <h2 id="presidencia-cadastro" tabindex="-1" class="text-white font-cinzel font-extrabold text-lg">Cadastro de filiados</h2>
@@ -793,20 +788,6 @@
     if (pedidoRanking && window.opener) window.addEventListener('load',()=>{
       window.opener.postMessage({rankingPronto:pedidoRanking},'*');
     },{once:true});
-    async function exportarCadastroRanking() {
-      const status = $('statusCadastroRanking');
-      const {data,error} = await sb.from('atletas').select('registro,nome,associacao,graduacao,anuidade').not('registro','is',null).order('registro').limit(1000);
-      if (error || !data?.length || data.length >= 1000) {
-        status.textContent = 'Não foi possível exportar o cadastro completo.';
-        return;
-      }
-      const blob = new Blob([JSON.stringify({origem:'FIKARJ',gerado:new Date().toISOString(),filiados:data.map(a=>({r:a.registro,n:a.nome,e:a.associacao,g:a.graduacao,a:a.anuidade}))})],{type:'application/json'});
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href=url; link.download='cadastro-fikarj-ranking.json'; link.click();
-      setTimeout(()=>URL.revokeObjectURL(url),1000);
-      status.textContent = data.length + ' cadastros exportados para o ranking privado.';
-    }
 $('verLancamentosArbitragem').addEventListener('click', async () => {
   const {data,error} = await sb.rpc('arbitragem_lancamentos_recentes');
   const status = $('statusLancamentosArbitragem');
@@ -844,46 +825,6 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
     $('verLancamentosArbitragem').click();
   } catch(e) { status.textContent='Gravação não confirmada. '+e.message; }
   finally { botao.disabled=false; }
-});
-
-function atualizarCadastroBackupRanking(backup, central) {
-  if (!Array.isArray(backup?.P?.resultados) || !Array.isArray(backup.P.filiados) || !central.length) throw Error('Backup ou cadastro incompleto.');
-  const mesclar = lista => {
-    const mapa = new Map();
-    for (const f of lista) {
-      const id=Number(f.r);
-      if (!Number.isSafeInteger(id) || id<1 || mapa.has(id)) throw Error('Matrícula inválida ou duplicada no backup.');
-      mapa.set(id,f);
-    }
-    for (const a of central) {
-      const id=Number(a.registro);
-      mapa.set(id,{...mapa.get(id),r:id,n:a.nome,e:a.associacao??'',g:a.graduacao??'',a:a.anuidade??''});
-    }
-    return [...mapa.values()];
-  };
-  return {...backup,P:{...backup.P,filiados:mesclar(backup.P.filiados),filBase:mesclar(backup.P.filBase??backup.P.filiados)}};
-}
-$('backupRankingCentral').addEventListener('change',async event=>{
-  const arquivo=event.target.files[0];
-  const saida=$('statusBackupRankingCentral');
-  const baixar=$('baixarBackupRankingCentral');
-  baixar.hidden=true;
-  baixar.onclick=null;
-  if (!arquivo) return;
-  try {
-    const backup=JSON.parse(await arquivo.text());
-    const {data,error}=await sb.from('atletas').select('registro,nome,associacao,graduacao,anuidade').not('registro','is',null).order('registro').limit(1000);
-    if (error || !data?.length || data.length>=1000) throw Error('Cadastro central indisponível ou incompleto.');
-    const atualizado=atualizarCadastroBackupRanking(backup,data);
-    saida.textContent=atualizado.P.filiados.length+' filiados na cópia · '+atualizado.P.resultados.length+' resultados preservados.';
-    baixar.onclick=()=>{
-      const url=URL.createObjectURL(new Blob([JSON.stringify(atualizado)],{type:'application/json'}));
-      const link=document.createElement('a');
-      link.href=url;link.download='backup-ranking-cadastro-central.json';link.click();
-      setTimeout(()=>URL.revokeObjectURL(url),1000);
-    };
-    baixar.hidden=false;
-  } catch(e) { saida.textContent=e.message; }
 });
 
     async function sair() { await sb.auth.signOut(); location.reload(); }
