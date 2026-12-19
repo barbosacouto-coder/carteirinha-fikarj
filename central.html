@@ -194,14 +194,14 @@
       const novo = (tag, props) => Object.assign(document.createElement(tag), props || {});
 
       async function lerIndice() {
-        const { data, error } = await sb.storage.from(BUCKET).download('indice.json');
+        const { data, error } = await sb.storage.from(BUCKET).download('indice.json?t=' + Date.now());
         if (error || !data) return [];
         try { const lista = JSON.parse(await data.text()); return Array.isArray(lista) ? lista : []; } catch (e) { return []; }
       }
 
       async function salvarIndice(lista) {
         const blob = new Blob([JSON.stringify(lista, null, 1)], { type: 'application/json' });
-        const { error } = await sb.storage.from(BUCKET).upload('indice.json', blob, { upsert: true, contentType: 'application/json' });
+        const { error } = await sb.storage.from(BUCKET).upload('indice.json', blob, { upsert: true, contentType: 'application/json', cacheControl: '0' });
         if (error) throw error;
       }
 
@@ -243,7 +243,7 @@
         $('visorTitulo').textContent = p.titulo + ' · abrindo…';
         $('visorQuadro').srcdoc = '';
         $('visor').classList.remove('oculto');
-        const { data, error } = await sb.storage.from(BUCKET).download(p.caminho);
+        const { data, error } = await sb.storage.from(BUCKET).download(p.caminho + '?t=' + Date.now());
         if (error || !data) { $('visorTitulo').textContent = p.titulo + ' · não foi possível abrir'; return; }
         $('visorQuadro').srcdoc = await data.text();
         $('visorTitulo').textContent = p.titulo;
@@ -283,7 +283,7 @@
         $('enviarPainel').disabled = true;
         msg.textContent = 'Enviando…';
         try {
-          const { error } = await sb.storage.from(BUCKET).upload(caminho, arq, { upsert: true, contentType: 'text/html' });
+          const { error } = await sb.storage.from(BUCKET).upload(caminho, arq, { upsert: true, contentType: 'text/html', cacheControl: '0' });
           if (error) throw error;
           const lista = (await lerIndice()).filter(x => x.caminho !== caminho);
           lista.push({ caminho, titulo, grupo, atualizado: new Date().toISOString() });
