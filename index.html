@@ -67,6 +67,20 @@
         <button onclick="sair()" class="bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 font-semibold px-4 py-2.5 rounded-xl text-sm">Sair</button>
       </div>
     </div>
+    <div id="portalTccAviso" class="hidden w-full max-w-xl bg-gray-900/90 border border-sky-800 rounded-xl p-4 text-center mb-5">
+      <p class="text-white font-semibold">Avaliação do TCC disponível</p>
+      <p class="text-gray-300 text-sm mt-1">A nota e o parecer ficam na Área do Aluno do curso.</p>
+      <a class="inline-flex mt-3 rounded-lg bg-sky-600 hover:bg-sky-700 px-4 py-2 text-sm text-white font-semibold" href="https://barbosacouto-coder.github.io/curso-faixapreta-fikarj/aluno/#tarefas">Ver avaliação</a>
+    </div>
+    <dialog id="portalTccDialog" aria-labelledby="portalTccTitulo" aria-describedby="portalTccTexto"
+      class="w-11/12 max-w-md bg-gray-900 text-white rounded-2xl border border-sky-700 p-6 shadow-2xl backdrop:bg-black/70">
+      <h2 id="portalTccTitulo" class="text-lg font-bold">Avaliação do TCC disponível</h2>
+      <p id="portalTccTexto" class="text-sm text-gray-300 mt-2">A nota e o parecer do seu TCC estão disponíveis na Área do Aluno do curso.</p>
+      <form method="dialog" class="flex flex-wrap gap-2 mt-5">
+        <a autofocus class="rounded-lg bg-sky-600 hover:bg-sky-700 px-4 py-2 text-sm font-semibold" href="https://barbosacouto-coder.github.io/curso-faixapreta-fikarj/aluno/#tarefas">Ver avaliação</a>
+        <button class="rounded-lg bg-gray-800 hover:bg-gray-700 px-4 py-2 text-sm font-semibold">Agora não</button>
+      </form>
+    </dialog>
     <div id="presidenteBox" class="hidden w-full max-w-3xl bg-gray-900/80 border border-sky-800 rounded-xl p-4 text-sm mb-6">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <p class="text-sky-300 text-xs uppercase tracking-wider">Área do presidente · <span id="presSigla"></span></p>
@@ -161,7 +175,9 @@
       e.preventDefault();
       const btn = document.getElementById('btnEntrar');
       btn.disabled = true; mensagem('Verificando...', false);
-      const { data, error } = await sb.rpc('login_atleta', { p_cpf: cpfEl.value, p_nasc: document.getElementById('nasc').value });
+      const credenciais = { p_cpf: cpfEl.value, p_nasc: document.getElementById('nasc').value };
+      let { data, error } = await sb.rpc('portal_login_atleta_com_tcc', credenciais);
+      if (error?.code === 'PGRST202') ({ data, error } = await sb.rpc('login_atleta', credenciais));
       btn.disabled = false;
       if (error) {
         mensagem(/muitas_tentativas/.test(error.message) ? 'Muitas tentativas. Aguarde 15 minutos e tente novamente.' : 'Não foi possível consultar agora. Tente novamente.', true);
@@ -171,6 +187,9 @@
       cpfAtual = cpfEl.value.replace(/\D/g, '');
       nascAtual = document.getElementById('nasc').value;
       mostrar(data);
+      const tccDialog = document.getElementById('portalTccDialog');
+      document.getElementById('portalTccAviso').classList.toggle('hidden', data.tcc_disponivel !== true);
+      if (data.tcc_exibir === true && typeof tccDialog.showModal === 'function' && !tccDialog.open) tccDialog.showModal();
       mostrarAnuidade2027();
     });
 
@@ -425,6 +444,9 @@
     document.querySelectorAll('.presAba').forEach(b => b.addEventListener('click', () => { presAba = b.dataset.presaba; presRender(); }));
 
     function sair() {
+      const tccDialog = document.getElementById('portalTccDialog');
+      if(tccDialog.open) tccDialog.close();
+      document.getElementById('portalTccAviso').classList.add('hidden');
       atual = null; cpfAtual = null; nascAtual = null;
       document.getElementById('anuidadeOk').classList.add('hidden');
       document.getElementById('anuidadePix').classList.add('hidden');
