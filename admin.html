@@ -381,7 +381,11 @@
     <label>Matrícula FIKARJ <input name="registro" inputmode="numeric" pattern="[0-9]+" required class="rounded bg-gray-800 p-1"></label>
     <button class="justify-self-start rounded bg-gray-700 px-3 py-2">Adicionar ao rascunho</button>
   </form>
-  <button type="button" id="preverPublicacaoHistorico" disabled class="rounded bg-sky-700 px-3 py-2 disabled:opacity-50">Recalcular e revisar publicação</button>
+  <div class="flex flex-wrap gap-2">
+    <button type="button" id="publicarRankingUmClique" disabled class="rounded bg-emerald-700 px-4 py-2 font-semibold disabled:opacity-50">Publicar ranking (um clique)</button>
+    <button type="button" id="preverPublicacaoHistorico" disabled class="rounded bg-sky-700 px-3 py-2 disabled:opacity-50">Recalcular e revisar publicação</button>
+  </div>
+  <p class="mt-2 text-xs text-gray-400">Um clique: guarda o histórico, recalcula e abre a revisão. Ao confirmar na revisão, publica o ranking dos atletas e o das associações na carteirinha.</p>
 </details>
 <details id="presidencia-arbitragem" class="my-4 rounded border border-gray-700 p-4 text-white"><summary>Arbitragem · Novos lançamentos</summary>
 <form id="formLancarArbitragem" class="mt-3 grid gap-2">
@@ -735,7 +739,7 @@
   </script>
   <script>
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    import('./ranking-historico.js?v=8').then(({ iniciarHistoricoRanking }) => iniciarHistoricoRanking(sb, abrirPreviaHistorico, () => atletas))
+    import('./ranking-historico.js?v=9').then(({ iniciarHistoricoRanking }) => iniciarHistoricoRanking(sb, abrirPreviaHistorico, () => atletas))
       .catch(() => { document.getElementById('historicoRankingStatus').textContent = 'Não foi possível abrir o módulo de histórico.'; });
     let atletas = [], assocs = [], editando = null, importPend = null, presidentePorRegistro = new Map();
     const $ = id => document.getElementById(id);
@@ -1339,7 +1343,7 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
       const tb = $('tbodyRankAssociacoes'), rodape = $('rodapeRanking'), status = $('statusRankAssoc'), botao = $('btnPublicarRankAssoc');
       botao.disabled = true; status.textContent = ''; rodape.textContent = 'Calculando…'; $('rankingAtualizadoEm').textContent = '';
       try {
-        const [{ calcularAssociacoes }, { pontuarHistorico }] = await Promise.all([import('./ranking-associacoes.js?v=2'), import('./ranking-historico.js?v=8')]);
+        const [{ calcularAssociacoes }, { pontuarHistorico }] = await Promise.all([import('./ranking-associacoes.js?v=2'), import('./ranking-historico.js?v=9')]);
         const [hist, pub] = await Promise.all([
           sb.from('ranking_historico_fikarj').select('dados,criado_em').order('criado_em', { ascending: false }).limit(1),
           sb.from('ranking_associacoes_publicado').select('sigla,pos,total,atualizado_em')
@@ -1369,15 +1373,16 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
         tb.replaceChildren(); rodape.textContent = 'Não foi possível calcular o ranking das associações: ' + (e.message || e);
       }
     }
-    async function publicarRankingAssociacoes() {
-      if (!rankAssocAtual.length || !rankAssocBase) return;
+    async function publicarRankingAssociacoes(semConfirmar = false) {
+      if (!rankAssocAtual.length || !rankAssocBase) return false;
       const topo = rankAssocAtual.filter(l => l.total > 0).slice(0, 3).map(l => l.pos + 'º ' + l.sigla).join(', ');
-      if (!confirm('Publicar o ranking das associações na carteirinha de todos os atletas?\n\nTop 3: ' + topo + '\nBase: histórico guardado em ' + dataBR(rankAssocBase) + '.')) return;
+      if (semConfirmar !== true && !confirm('Publicar o ranking das associações na carteirinha de todos os atletas?\n\nTop 3: ' + topo + '\nBase: histórico guardado em ' + dataBR(rankAssocBase) + '.')) return;
       const botao = $('btnPublicarRankAssoc'); botao.disabled = true;
       const lote = rankAssocAtual.map(({ sigla, pos, total, ouro, prata, bronze, quarto, resultados }) => ({ sigla, pos, total, ouro, prata, bronze, quarto, resultados }));
       const { error } = await sb.rpc('publicar_ranking_associacoes', { lote, p_atualizado_em: dataISO(rankAssocBase) });
-      if (error) { alert('Erro ao publicar o ranking das associações: ' + error.message); botao.disabled = false; return; }
+      if (error) { alert('Erro ao publicar o ranking das associações: ' + error.message); botao.disabled = false; return false; }
       await renderRankingAssociacoes();
+      return true;
     }
     let rankingListaAtual = [], rankingCampoPosAtual = '';
     function renderRanking() {
@@ -1653,7 +1658,9 @@ São usados os atletas que estão na lista da tela (respeita os filtros). Acima 
       revisarPlanilhaRanking(XLSX.read(await f.arrayBuffer(), { type: 'array' }));
     }
 
-    async function abrirPreviaHistorico(pontuados) {
+    let publicarAssociacoesDepois = false;
+    async function abrirPreviaHistorico(pontuados, umClique = false) {
+      publicarAssociacoesDepois = umClique;
       const { calcularLote } = await import('./ranking-publicacao.js?v=5');
       const { atletas: linhas, cadastro, sessenta } = calcularLote(pontuados, atletas);
       const registros = new Set(cadastro.map(a => a.Registro));
@@ -1772,7 +1779,8 @@ São usados os atletas que estão na lista da tela (respeita os filtros). Acima 
           lista('atleta(s) do ranking 60+ ainda não cadastrados no Portal Ficast (não entraram no ranking 60+)', naoCadastrados60) +
           lista('atleta(s) do ranking 60+ com anuidade inativa (não entram no ranking 60+)', inativos60)
           : '<p class="text-gray-500">A planilha não trouxe a aba "Ranking 60+ em dia" (nem "Ranking 60+") — a posição no ranking 60+ não será alterada nesta importação.</p>') +
-        '<p class="text-amber-300 pt-2">Os registros fora do lote serão preservados.</p>';
+        '<p class="text-amber-300 pt-2">Os registros fora do lote serão preservados.</p>' +
+        (publicarAssociacoesDepois ? '<p class="text-emerald-300 pt-2">Ao confirmar, o ranking das associações também será publicado na carteirinha.</p>' : '');
       $('f_rankData').value = new Date().toISOString().slice(0, 10);
       $('btnConfImpRank').disabled = !payload.length;
       $('modalImpRank').classList.remove('hidden');
@@ -1792,6 +1800,12 @@ São usados os atletas que estão na lista da tela (respeita os filtros). Acima 
       $('modalImpRank').classList.add('hidden');
       $('aviso').textContent = linhas.length + ' atleta(s) com ranking atualizado em ' + data.split('-').reverse().join('/') + '.';
       await carregar();
+      if (publicarAssociacoesDepois) {
+        publicarAssociacoesDepois = false;
+        await renderRankingAssociacoes();
+        const ok = await publicarRankingAssociacoes(true);
+        $('aviso').textContent += ok ? ' Ranking das associações publicado na carteirinha.' : ' O ranking das associações não foi publicado: use o botão de publicar na aba de associações.';
+      }
     }
 
     // Anuidade FIKARJ e anuidade CNKB têm conferência e confirmação separadas.

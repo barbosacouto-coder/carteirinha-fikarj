@@ -94,6 +94,7 @@ export function iniciarHistoricoRanking(sb, revisarPublicacao, obterAtletas) {
   grupoRelatorio.addEventListener('change', atualizarRelatorio);
   const formulario = document.getElementById('lancarResultadoHistorico');
   const prever = document.getElementById('preverPublicacaoHistorico');
+  const publicar = document.getElementById('publicarRankingUmClique');
   let dados;
   let ocupado = false;
   const opcoes = Object.entries(categoriasBase).map(([codigo, [modalidade]]) => {
@@ -176,6 +177,7 @@ export function iniciarHistoricoRanking(sb, revisarPublicacao, obterAtletas) {
     dados = undefined;
     formulario.hidden = true;
     prever.disabled = true;
+    publicar.disabled = true;
     pontuados = [];
     central.hidden = true;
     busca.disabled = true;
@@ -190,6 +192,7 @@ export function iniciarHistoricoRanking(sb, revisarPublicacao, obterAtletas) {
       const { resultados, esquemas, pesos, k4, catsExtra } = backup.P;
       dados = { resultados, esquemas, pesos, k4, catsExtra };
       salvar.disabled = false;
+      publicar.disabled = false;
     } catch (erro) {
       if (arquivo.files[0] === selecionado) {
         status.textContent = erro instanceof SyntaxError ? 'O arquivo não contém JSON válido.' : erro.message;
@@ -197,10 +200,11 @@ export function iniciarHistoricoRanking(sb, revisarPublicacao, obterAtletas) {
     }
   });
 
-  salvar.addEventListener('click', async () => {
-    if (!dados) return;
+  async function guardar() {
+    if (!dados) return false;
+    let guardou = false;
     ocupado = true;
-    arquivo.disabled = salvar.disabled = consultar.disabled = prever.disabled = true;
+    arquivo.disabled = salvar.disabled = consultar.disabled = prever.disabled = publicar.disabled = true;
     try {
       const { error } = await sb.from('ranking_historico_fikarj').insert({ dados });
       if (error?.code === '23505') {
@@ -211,17 +215,35 @@ export function iniciarHistoricoRanking(sb, revisarPublicacao, obterAtletas) {
         mostrar({ P: dados }, 'Histórico guardado. O ranking publicado permanece com a versão atual.');
       }
       prever.disabled = false;
+      guardou = true;
     } catch {
       status.textContent = 'O Portal não conseguiu guardar o histórico. Você pode tentar novamente.';
     } finally {
       ocupado = false;
-      arquivo.disabled = salvar.disabled = consultar.disabled = false;
+      arquivo.disabled = salvar.disabled = consultar.disabled = publicar.disabled = false;
+    }
+    return guardou;
+  }
+  salvar.addEventListener('click', guardar);
+
+  // Um clique: guarda o histórico (se ainda não estiver guardado), recalcula e abre a revisão final.
+  // A publicação só acontece depois que a Presidência confirma na tela de revisão.
+  publicar.addEventListener('click', async () => {
+    if (!dados || ocupado) return;
+    if (!await guardar()) return;
+    publicar.disabled = prever.disabled = true;
+    try {
+      await revisarPublicacao(pontuados, true);
+    } catch (erro) {
+      status.textContent = erro.message;
+    } finally {
+      publicar.disabled = prever.disabled = false;
     }
   });
 
   consultar.addEventListener('click', async () => {
     ocupado = true;
-    arquivo.disabled = salvar.disabled = consultar.disabled = prever.disabled = true;
+    arquivo.disabled = salvar.disabled = consultar.disabled = prever.disabled = publicar.disabled = true;
     try {
       const { data, error } = await sb.from('ranking_historico_fikarj')
         .select('dados').order('criado_em', { ascending: false }).limit(1).maybeSingle();
@@ -237,6 +259,7 @@ export function iniciarHistoricoRanking(sb, revisarPublicacao, obterAtletas) {
     } finally {
       ocupado = false;
       arquivo.disabled = consultar.disabled = false;
+      publicar.disabled = !dados;
     }
   });
 }
