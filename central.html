@@ -142,7 +142,7 @@
       <strong id="visorTitulo"></strong>
       <button id="fecharVisor" type="button" class="botao contorno">Fechar</button>
     </div>
-    <iframe id="visorQuadro" title="Painel" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads allow-forms allow-modals"></iframe>
+    <iframe id="visorQuadro" title="Painel" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads allow-forms allow-modals"></iframe>
   </div>
 
   <footer>Produzido por: Roosevelt Barbosa - Presidente da FIKARJ - Tel. (24) 98176-5707</footer>
@@ -163,7 +163,7 @@
       function mostrarCentral(email, acesso) {
         // acesso: 'admin' vê tudo; 'financeiro' vê o financeiro e os sistemas com login próprio.
         document.querySelectorAll('[data-acesso="admin"]').forEach(el => el.classList.toggle('oculto', acesso !== 'admin'));
-        $('quem').textContent = email + ' · ' + (acesso === 'admin' ? 'administrador' : 'financeiro');
+        $('quem').textContent = email + ' · ' + 'uso pessoal';
         $('telaLogin').classList.add('oculto');
         $('telaCentral').classList.remove('oculto');
         if (acesso === 'admin') carregarPaineis();
@@ -292,17 +292,14 @@
         }
       });
 
-      // Mesma regra do admin.html: tabela admins, ou perfil financeiro (pag_papel admin/consulta).
+      // Central pessoal: so a conta cadastrada em central_dono (funcao is_central_dono) entra.
       async function verificarAcesso() {
         const { data: s } = await sb.auth.getSession();
         if (!s || !s.session) { mostrarLogin(); return; }
-        const email = s.session.user.email || '';
-        const { data: adm } = await sb.from('admins').select('email');
-        if (adm && adm.length) { mostrarCentral(email, 'admin'); return; }
-        const { data: papel } = await sb.rpc('pag_papel');
-        if (papel === 'admin' || papel === 'consulta') { mostrarCentral(email, 'financeiro'); return; }
+        const { data: dono } = await sb.rpc('is_central_dono');
+        if (dono === true) { mostrarCentral(s.session.user.email || '', 'admin'); return; }
         await sb.auth.signOut();
-        mostrarLogin('Este usuário não tem permissão de acesso à central.');
+        mostrarLogin('Esta central é de uso pessoal. Este usuário não tem acesso.');
       }
 
       $('formLogin').addEventListener('submit', async event => {
