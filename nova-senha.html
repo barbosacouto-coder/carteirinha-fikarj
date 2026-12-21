@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Nova senha | Portal FIKARJ</title>
+  <link rel="icon" href="icons/icon-192.png">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #030712; color: #d1d5db; font: 16px/1.5 system-ui, sans-serif; padding: 48px 16px; }
+    main { max-width: 400px; margin: 0 auto; background: #111827; border: 1px solid #1f2937; border-radius: 16px; padding: 24px; }
+    h1 { color: #fff; font-size: 1.25rem; margin: 0 0 4px; }
+    p { margin: 0 0 16px; font-size: .9rem; }
+    label { display: block; font-size: .85rem; margin: 12px 0 4px; }
+    input[type=email], input[type=password], input[type=text] { width: 100%; padding: 10px 12px; font-size: 1rem; color: #fff; background: #030712; border: 1px solid #4b5563; border-radius: 10px; }
+    .mostrar { display: flex; align-items: center; gap: 8px; }
+    button { width: 100%; margin-top: 16px; padding: 12px; font-size: 1rem; font-weight: 700; color: #fff; background: #0369a1; border: 0; border-radius: 12px; cursor: pointer; }
+    button:hover { background: #075985; }
+    button:disabled { opacity: .6; cursor: wait; }
+    :focus-visible { outline: 3px solid #38bdf8; outline-offset: 2px; }
+    a { color: #7dd3fc; }
+    .msg { margin: 16px 0 0; min-height: 1.4em; }
+    .erro { color: #fca5a5; }
+    .voltar { margin: 16px 0 0; text-align: center; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <section id="telaPedir">
+      <h1>Esqueci minha senha</h1>
+      <p>Digite o e-mail de acesso ao painel. Enviaremos um link para criar uma nova senha.</p>
+      <form id="formPedir">
+        <label for="email">E-mail</label>
+        <input id="email" type="email" required autocomplete="username">
+        <button type="submit">Enviar link</button>
+      </form>
+      <p id="msgPedir" class="msg" role="status"></p>
+    </section>
+
+    <section id="telaNova" hidden>
+      <h1>Criar nova senha</h1>
+      <p>Use pelo menos 8 caracteres.</p>
+      <form id="formNova">
+        <label for="senha1">Nova senha</label>
+        <input id="senha1" type="password" required minlength="8" autocomplete="new-password">
+        <label for="senha2">Repita a nova senha</label>
+        <input id="senha2" type="password" required minlength="8" autocomplete="new-password">
+        <label class="mostrar"><input id="mostrar" type="checkbox"> Mostrar senha</label>
+        <button type="submit">Salvar nova senha</button>
+      </form>
+      <p id="msgNova" class="msg" role="status"></p>
+    </section>
+
+    <section id="telaPronto" hidden>
+      <h1>Senha alterada</h1>
+      <p>Agora entre no painel com a nova senha. Por segurança, os outros aparelhos também precisarão entrar de novo.</p>
+    </section>
+
+    <p class="voltar"><a href="admin.html">Ir para o login do painel</a></p>
+  </main>
+
+  <script src="config.js"></script>
+  <script>
+    (() => {
+      const $ = id => document.getElementById(id);
+      // Lido antes de criar o cliente, que apaga estes dados do endereço ao abrir a sessão.
+      const retorno = new URLSearchParams(location.hash.slice(1));
+      const veioDoEmail = retorno.get('type') === 'recovery' && retorno.has('access_token');
+      const linkComErro = retorno.has('error') || retorno.has('error_code');
+      // Sessão só na memória: abrir o link não deixa o painel logado neste aparelho.
+      const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+
+      function avisar(id, texto, erro) {
+        $(id).textContent = texto;
+        $(id).classList.toggle('erro', !!erro);
+      }
+      function mostrarTela(id) {
+        ['telaPedir', 'telaNova', 'telaPronto'].forEach(t => { $(t).hidden = t !== id; });
+      }
+      const LINK_VENCIDO = 'Este link venceu ou já foi usado. Peça um novo abaixo.';
+
+      if (linkComErro) {
+        history.replaceState(null, '', location.pathname);
+        avisar('msgPedir', LINK_VENCIDO, true);
+      } else if (veioDoEmail) {
+        sb.auth.getSession().then(({ data }) => {
+          if (data.session) mostrarTela('telaNova');
+          else avisar('msgPedir', LINK_VENCIDO, true);
+        }).catch(() => avisar('msgPedir', LINK_VENCIDO, true));
+      }
+
+      $('formPedir').addEventListener('submit', async event => {
+        event.preventDefault();
+        const botao = event.submitter || $('formPedir').querySelector('button');
+        botao.disabled = true;
+        avisar('msgPedir', 'Enviando...');
+        const { error } = await sb.auth.resetPasswordForEmail($('email').value.trim(), {
+          redirectTo: new URL('nova-senha.html', location.href).href
+        });
+        botao.disabled = false;
+        if (error && error.name === 'AuthRetryableFetchError') {
+          avisar('msgPedir', 'Sem conexão com o servidor. Tente de novo.', true);
+          return;
+        }
+        // Mesma mensagem em qualquer outro caso, para não revelar quais e-mails têm acesso.
+        avisar('msgPedir', 'Se este e-mail tiver acesso, o link chegará em alguns minutos. Confira também o spam. Se não chegar, espere 1 hora e peça de novo.');
+      });
+
+      $('mostrar').addEventListener('change', event => {
+        $('senha1').type = $('senha2').type = event.target.checked ? 'text' : 'password';
+      });
+
+      $('formNova').addEventListener('submit', async event => {
+        event.preventDefault();
+        if ($('senha1').value !== $('senha2').value) {
+          avisar('msgNova', 'As duas senhas estão diferentes.', true);
+          return;
+        }
+        const botao = $('formNova').querySelector('button');
+        botao.disabled = true;
+        avisar('msgNova', 'Salvando...');
+        const { error } = await sb.auth.updateUser({ password: $('senha1').value });
+        botao.disabled = false;
+        if (error) {
+          const textos = {
+            same_password: 'A nova senha precisa ser diferente da atual.',
+            weak_password: 'Senha fraca. Use mais caracteres, com letras, números e símbolos.'
+          };
+          avisar('msgNova', textos[error.code] || 'Não foi possível salvar. Peça um novo link e tente de novo.', true);
+          return;
+        }
+        $('formNova').reset();
+        await sb.auth.signOut({ scope: 'global' }).catch(() => {});
+        mostrarTela('telaPronto');
+      });
+    })();
+  </script>
+</body>
+</html>
