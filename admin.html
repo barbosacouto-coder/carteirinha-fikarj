@@ -1655,6 +1655,7 @@ São usados os atletas que estão na lista da tela (respeita os filtros). Acima 
     async function lerRanking(ev) {
       const f = ev.target.files[0]; ev.target.value = '';
       if (!f) return;
+      publicarAssociacoesDepois = false; // importação por planilha nunca publica as associações
       revisarPlanilhaRanking(XLSX.read(await f.arrayBuffer(), { type: 'array' }));
     }
 
