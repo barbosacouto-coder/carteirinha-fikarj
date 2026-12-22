@@ -73,6 +73,7 @@
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-presidentes">Presidentes · WhatsApp</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-exames">Exames de faixa</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-imagem">Autorização de imagem</a>
+    <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-diplomas">Diplomas CNKB</a>
     <button type="button" onclick="abrirRanking()" class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800">Ver ranking publicado</button>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-ranking">Resultados e relatórios</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-arbitragem">Arbitragem</a>
@@ -201,6 +202,49 @@
     <button type="button" data-exames="atualizar" class="rounded-lg border border-slate-600 px-3 py-2 text-slate-200 disabled:opacity-50">Atualizar lista</button>
     <p data-exames="status" role="status" class="text-sm text-slate-300">Abra a seção para consultar os exames programados.</p>
     <div data-exames="lista" class="space-y-4"></div>
+  </div>
+</details>
+
+<details id="presidencia-diplomas" class="my-4 rounded-xl border border-slate-700 bg-slate-900 p-4 text-white">
+  <summary class="cursor-pointer text-lg font-semibold">Diplomas CNKB · registro, alteração, emissão e entrega</summary>
+  <div class="mt-4 space-y-4">
+    <p class="text-sm text-slate-300">Cada diploma de faixa preta passa por quatro etapas: registro na CNKB, alteração (só quando há correção), emissão e chegada do diploma na FIKARJ, e entrega ao atleta. Clique em Editar para atualizar um diploma, ou selecione vários e marque a etapa de uma vez.</p>
+    <div data-dip="contadores" class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7"></div>
+    <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+      <label class="block"><span class="lbl">Exame</span><select data-dip="f-exame" class="inp"><option value="">Todos os exames</option></select></label>
+      <label class="block"><span class="lbl">Associação</span><select data-dip="f-assoc" class="inp"><option value="">Todas as associações</option></select></label>
+      <label class="block"><span class="lbl">Etapa atual</span><select data-dip="f-etapa" class="inp">
+        <option value="">Todas as etapas</option><option value="registro">Aguardando registro</option><option value="alteracao">Em alteração na CNKB</option>
+        <option value="registrado">Registrado · aguardando diploma</option><option value="emitido">Emitido · a caminho</option>
+        <option value="recebido">Recebido · aguardando entrega</option><option value="entregue">Entregue ao atleta</option></select></label>
+      <label class="block"><span class="lbl">Buscar atleta</span><input data-dip="f-busca" class="inp" placeholder="Nome ou registro"></label>
+      <div class="flex items-end gap-2"><button type="button" data-dip="atualizar" class="rounded-lg border border-slate-600 px-3 py-2 text-slate-200">Atualizar</button><button type="button" data-dip="csv" class="rounded-lg border border-slate-600 px-3 py-2 text-slate-200">Baixar CSV</button></div>
+    </div>
+    <div class="flex flex-wrap items-end gap-2 rounded-lg border border-slate-700 p-3">
+      <span data-dip="lote-qtd" class="text-sm text-slate-300">0 selecionado(s)</span>
+      <label class="block"><span class="lbl">Marcar nos selecionados</span><select data-dip="lote-acao" class="inp">
+        <option value="">Escolha…</option><option value="registrado">Registrado na CNKB</option><option value="alteracao_concluida">Alteração concluída</option>
+        <option value="emitido">Diploma emitido pela CNKB</option><option value="recebido">Diploma recebido na FIKARJ</option><option value="entregue">Entregue ao atleta</option></select></label>
+      <label class="block"><span class="lbl">Data</span><input type="date" data-dip="lote-data" class="inp"></label>
+      <button type="button" data-dip="lote-aplicar" class="rounded-lg bg-sky-600 px-4 py-2 font-semibold text-white hover:bg-sky-500">Marcar</button>
+    </div>
+    <p data-dip="status" role="status" class="text-sm text-slate-300">Abra a seção para consultar os diplomas.</p>
+    <div data-dip="lista"></div>
+    <details class="rounded-lg border border-slate-700 p-3">
+      <summary class="cursor-pointer font-semibold text-sky-200">Incluir novos diplomas</summary>
+      <div class="mt-3 grid gap-4 md:grid-cols-2">
+        <div class="space-y-2">
+          <p class="text-sm text-slate-300">Puxa do cadastro todos os faixas pretas com essa data de exame que ainda não estão na lista.</p>
+          <label class="block"><span class="lbl">Data do exame no portal</span><input type="date" data-dip="incluir-data" class="inp"></label>
+          <button type="button" data-dip="incluir-exame" class="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-500">Incluir os faixas pretas desse exame</button>
+        </div>
+        <div class="space-y-2">
+          <p class="text-sm text-slate-300">Ou inclua um atleta por vez (reconhecimento, registro, segunda via).</p>
+          <label class="block"><span class="lbl">Nome do atleta</span><input data-dip="incluir-busca" class="inp" placeholder="Digite ao menos 3 letras"></label>
+          <div data-dip="incluir-achados" class="rounded border border-slate-800"></div>
+        </div>
+      </div>
+    </details>
   </div>
 </details>
 
@@ -891,7 +935,7 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
     $('presidenciaAbrirFotos').addEventListener('click', abrirFotosPendentes);
     let moduloPresidencia;
     let moduloAgenda;
-    let moduloPresidentes, moduloExames, moduloImagem;
+    let moduloPresidentes, moduloExames, moduloImagem, moduloDiplomas;
 
     const ABAS_FIN = [['visao','Visão geral'],['lancar','Lançar pagamentos'],['conciliacao','Conciliação e estornos'],['anuidades','Anuidades'],['descontos','Descontos 2027'],['processos','Processos Dan e Dangai']];
     function ativarAbaFinanceira(alvo) {
@@ -949,6 +993,8 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
           .catch(() => { $('presidencia-exames').querySelector('[data-exames="status"]').textContent = 'Não foi possível carregar os exames.'; }),
         (moduloImagem ??= import('./autorizacoes-imagem.js?v=1')).then(({ iniciarAutorizacoesImagem }) => iniciarAutorizacoesImagem(sb))
           .catch(() => { $('presidencia-imagem').querySelector('[data-img="status"]').textContent = 'Não foi possível carregar as autorizações.'; }),
+        (moduloDiplomas ??= import('./diplomas-cnkb.js?v=1')).then(({ iniciarDiplomasCnkb }) => iniciarDiplomasCnkb(sb))
+          .catch(() => { $('presidencia-diplomas').querySelector('[data-dip="status"]').textContent = 'Não foi possível carregar os diplomas.'; }),
         (moduloPresidentes ??= import('./presidentes-contatos.js?v=2')).then(({ iniciarPresidentesContatos }) => iniciarPresidentesContatos(sb))
           .catch(() => { $('presidencia-presidentes').querySelector('[data-pres="status"]').textContent = 'Não foi possível carregar os presidentes.'; }),
         iniciarVisoesFinanceiras(),
