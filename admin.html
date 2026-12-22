@@ -72,6 +72,7 @@
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-descontos">Autorizar descontos 2027</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-presidentes">Presidentes · WhatsApp</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-exames">Exames de faixa</a>
+    <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-imagem">Autorização de imagem</a>
     <button type="button" onclick="abrirRanking()" class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800">Ver ranking publicado</button>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-ranking">Resultados e relatórios</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-arbitragem">Arbitragem</a>
@@ -155,6 +156,41 @@
     </div>
     <p data-pres="status" role="status" class="text-sm text-slate-300">Abra a seção para consultar os presidentes.</p>
     <ul data-pres="lista" class="space-y-3"></ul>
+  </div>
+</details>
+
+<details id="presidencia-imagem" class="my-4 rounded-xl border border-slate-700 bg-slate-900 p-4 text-white">
+  <summary class="cursor-pointer text-lg font-semibold">Autorização de uso de imagem · quem respondeu e quem falta</summary>
+  <div class="mt-4 space-y-4">
+    <p class="text-sm text-slate-300">Respostas dadas pelos atletas ao entrar na carteirinha. Quem ainda não respondeu, ou está com a autorização vencida (12 meses), conta como pendente.</p>
+    <button type="button" data-img="atualizar" class="rounded-lg border border-slate-600 px-3 py-2 text-slate-200 disabled:opacity-50">Atualizar</button>
+    <p data-img="status" role="status" class="text-sm text-slate-300">Abra a seção para consultar as autorizações.</p>
+    <div data-img="conteudo" class="hidden space-y-4">
+      <div data-img="cartoes" class="grid grid-cols-2 gap-3 lg:grid-cols-4"></div>
+      <h3 class="font-semibold">Por associação</h3>
+      <div data-img="resumo" class="overflow-x-auto"></div>
+      <h3 class="font-semibold">Relação de atletas</h3>
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <label class="block"><span class="lbl">Associação</span><select data-img="associacao" class="inp"></select></label>
+        <label class="block"><span class="lbl">Situação</span><select data-img="situacao" class="inp">
+          <option value="">Todas as situações</option>
+          <option value="autorizado">Autorizaram</option>
+          <option value="recusado">Não autorizaram</option>
+          <option value="falta">Pendentes</option>
+        </select></label>
+        <label class="block"><span class="lbl">Anuidade</span><select data-img="anuidade" class="inp">
+          <option value="dia">Somente em dia</option>
+          <option value="todos">Todos, inclusive inativos</option>
+        </select></label>
+        <label class="block"><span class="lbl">Nome ou registro</span><input data-img="busca" type="search" class="inp" autocomplete="off"></label>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" data-img="excel" class="rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white hover:bg-emerald-600 disabled:opacity-50">Baixar Excel</button>
+        <button type="button" data-img="pdf" class="rounded-lg bg-sky-700 px-4 py-2 font-semibold text-white hover:bg-sky-600 disabled:opacity-50">Baixar PDF</button>
+      </div>
+      <p data-img="contagem" role="status" class="text-sm text-slate-300"></p>
+      <div data-img="lista" class="max-h-[32rem] overflow-auto rounded-xl border border-slate-700"></div>
+    </div>
   </div>
 </details>
 
@@ -855,7 +891,7 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
     $('presidenciaAbrirFotos').addEventListener('click', abrirFotosPendentes);
     let moduloPresidencia;
     let moduloAgenda;
-    let moduloPresidentes, moduloExames;
+    let moduloPresidentes, moduloExames, moduloImagem;
 
     const ABAS_FIN = [['visao','Visão geral'],['lancar','Lançar pagamentos'],['conciliacao','Conciliação e estornos'],['anuidades','Anuidades'],['descontos','Descontos 2027'],['processos','Processos Dan e Dangai']];
     function ativarAbaFinanceira(alvo) {
@@ -911,6 +947,8 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
           .catch(() => { $('presidencia-agenda').querySelector('[role="status"]').textContent = 'Não foi possível carregar a agenda.'; }),
         (moduloExames ??= import('./exames-programados.js?v=1')).then(({ iniciarExamesProgramados }) => iniciarExamesProgramados(sb))
           .catch(() => { $('presidencia-exames').querySelector('[data-exames="status"]').textContent = 'Não foi possível carregar os exames.'; }),
+        (moduloImagem ??= import('./autorizacoes-imagem.js?v=1')).then(({ iniciarAutorizacoesImagem }) => iniciarAutorizacoesImagem(sb))
+          .catch(() => { $('presidencia-imagem').querySelector('[data-img="status"]').textContent = 'Não foi possível carregar as autorizações.'; }),
         (moduloPresidentes ??= import('./presidentes-contatos.js?v=2')).then(({ iniciarPresidentesContatos }) => iniciarPresidentesContatos(sb))
           .catch(() => { $('presidencia-presidentes').querySelector('[data-pres="status"]').textContent = 'Não foi possível carregar os presidentes.'; }),
         iniciarVisoesFinanceiras(),
