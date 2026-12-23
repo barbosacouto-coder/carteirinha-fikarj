@@ -89,6 +89,8 @@ async function carregarFotoBase64(caminho) {
     return null;
   }
 }
+// Estudo de Katas: só 1º Kyu e faixas pretas (Dan) veem o botão no portal.
+function podeEstudoKatas(grad) { const g = String(grad || '').toUpperCase().trim(); return /^PRETA\b/.test(g) || /\bDAN\b/.test(g) || /(^|\D)1\s*[º°ª]?\s*KYU\b/.test(g); }
 function atletaAtivo(l) { return /202[67]/.test(String(l.anuidade || l.s || '')); }
 const NOMES_ASSOCIACOES = {
       "AFC": "Projeto Forma-se um Campeão (AFC)",

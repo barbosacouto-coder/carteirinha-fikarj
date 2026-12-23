@@ -105,7 +105,7 @@
       <p class="text-gray-300 text-sm mt-1">A nota e o parecer ficam na Área do Aluno do curso.</p>
       <a class="inline-flex mt-3 rounded-lg bg-sky-600 hover:bg-sky-700 px-4 py-2 text-sm text-white font-semibold" href="https://barbosacouto-coder.github.io/curso-faixapreta-fikarj/aluno/#tarefas">Ver avaliação</a>
     </div>
-    <div id="estudoKatasBox" class="w-full max-w-xl bg-gray-900/80 border border-sky-800 rounded-xl p-4 text-sm text-center mb-6">
+    <div id="estudoKatasBox" class="hidden w-full max-w-xl bg-gray-900/80 border border-sky-800 rounded-xl p-4 text-sm text-center mb-6">
       <p class="text-sky-300 text-xs uppercase tracking-wider mb-1">Portal Técnico · Curso Faixa Preta</p>
       <p class="text-white font-bold">Estudo de Katas (1º Kyu e Faixas Preta)</p>
       <p class="text-gray-300 text-xs mt-1">335 itens técnicos, vídeos e guia de estudo. Acesso com seu login do curso.</p>
@@ -407,6 +407,7 @@
       document.getElementById('telaCartao').classList.remove('hidden');
       document.getElementById('saudacao').textContent = linha.nome;
       atualizarImagemUI();
+      document.getElementById('estudoKatasBox').classList.toggle('hidden', !podeEstudoKatas(linha.graduacao));
       const rb = document.getElementById('rankingBox');
       const txtGeralMisto = document.getElementById('rankingTextoGeralMisto');
       const txtGeral = document.getElementById('rankingTextoGeral');
@@ -565,6 +566,7 @@
       const tccDialog = document.getElementById('portalTccDialog');
       if(tccDialog.open) tccDialog.close();
       document.getElementById('portalTccAviso').classList.add('hidden');
+      document.getElementById('estudoKatasBox').classList.add('hidden');
       atual = null; cpfAtual = null; nascAtual = null; linhaAtual = null; imagemStatus = null;
       document.getElementById('telaImagem').classList.add('hidden');
       document.getElementById('anuidadeOk').classList.add('hidden');
