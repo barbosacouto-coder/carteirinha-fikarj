@@ -124,7 +124,8 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <p class="text-sky-300 text-xs uppercase tracking-wider">Área do presidente · <span id="presSigla"></span></p>
         <div class="flex flex-wrap gap-2">
-          <button id="btnPresCompeticoes" type="button" class="bg-gray-800 hover:bg-gray-700 border border-sky-700 text-white font-bold text-xs px-3 py-2 rounded-lg">Competições 2027</button>
+          <button type="button" data-painel="competicoes-2027" class="presPainel bg-gray-800 hover:bg-gray-700 border border-sky-700 text-white font-bold text-xs px-3 py-2 rounded-lg">Competições 2027</button>
+          <button type="button" data-painel="central-politica" class="presPainel bg-gray-800 hover:bg-gray-700 border border-sky-700 text-white font-bold text-xs px-3 py-2 rounded-lg">Central Política</button>
           <button id="btnPresidente" type="button" class="bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs px-3 py-2 rounded-lg">Abrir área do presidente</button>
         </div>
       </div>
@@ -564,22 +565,22 @@
       presDados = data; presAssoc = assoc && !assoc.error ? assoc.data : null; presAba = 'minha'; box.classList.remove('hidden'); presRender();
     });
     document.querySelectorAll('.presAba').forEach(b => b.addEventListener('click', () => { presAba = b.dataset.presaba; presRender(); }));
-    // Painel de competições 2027: só presidentes (o banco confere CPF + nascimento antes de devolver).
-    document.getElementById('btnPresCompeticoes').addEventListener('click', async () => {
-      const btn = document.getElementById('btnPresCompeticoes');
+    // Painéis só para presidentes (Competições 2027, Central Política): o banco confere CPF + nascimento antes de devolver.
+    document.querySelectorAll('.presPainel').forEach(btn => btn.addEventListener('click', async () => {
+      const rotulo = btn.textContent;
       const janela = window.open('', '_blank');
-      if (janela) janela.document.write('<p style="font-family:sans-serif;padding:20px">Carregando o painel de competições...</p>');
+      if (janela) janela.document.write('<p style="font-family:sans-serif;padding:20px">Carregando o painel...</p>');
       btn.disabled = true; btn.textContent = 'Carregando...';
-      const { data, error } = await sb.rpc('presidente_painel_html', { p_cpf: cpfAtual, p_nasc: nascAtual, p_slug: 'competicoes-2027' });
-      btn.disabled = false; btn.textContent = 'Competições 2027';
+      const { data, error } = await sb.rpc('presidente_painel_html', { p_cpf: cpfAtual, p_nasc: nascAtual, p_slug: btn.dataset.painel });
+      btn.disabled = false; btn.textContent = rotulo;
       if (error || !data) {
         if (janela) janela.close();
-        alert('Não foi possível abrir o painel de competições agora. Tente novamente.');
+        alert('Não foi possível abrir o painel agora. Tente novamente.');
         return;
       }
       const url = URL.createObjectURL(new Blob([data], { type: 'text/html' }));
       if (janela) janela.location.href = url; else window.location.href = url;
-    });
+    }));
 
     function sair() {
       const tccDialog = document.getElementById('portalTccDialog');
