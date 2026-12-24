@@ -89,6 +89,8 @@
   <div class="mt-4 space-y-4">
     <div class="flex flex-wrap items-center gap-3">
       <button type="button" data-ind="atualizar" class="rounded-lg border border-slate-600 px-3 py-2 text-slate-200 disabled:opacity-50">Atualizar</button>
+      <button type="button" id="gerarRelatorioAnual" class="rounded-lg bg-sky-600 px-4 py-2 font-semibold text-white hover:bg-sky-500 disabled:opacity-50">Gerar relatório anual (PDF)</button>
+      <p id="statusRelatorioAnual" role="status" class="text-sm text-slate-300"></p>
       <p data-ind="status" role="status" class="text-sm text-slate-300">Abra a seção para consultar os indicadores.</p>
     </div>
     <div data-ind="conteudo" class="hidden space-y-4">
@@ -1032,6 +1034,8 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
       abrirSecaoPresidencia();
       await Promise.all([
         carregar().then(() => protegerNomesFotos()).catch(e => console.warn('Proteção das fotos não concluída:', e)),
+        import('./relatorio-anual.js').then(({ iniciarRelatorioAnual }) => iniciarRelatorioAnual(sb))
+          .catch(() => { $('statusRelatorioAnual').textContent = 'Não foi possível carregar o relatório anual.'; }),
         (moduloIndicadores ??= import('./indicadores-presidencia.js')).then(({ iniciarIndicadoresPresidencia }) => iniciarIndicadoresPresidencia(sb))
           .catch(() => { $('presidencia-indicadores').querySelector('[data-ind="status"]').textContent = 'Não foi possível carregar os indicadores.'; }),
         (moduloPresidencia ??= import('./presidencia-visao.js')).then(({ iniciarVisaoPresidencia }) => iniciarVisaoPresidencia(sb))
