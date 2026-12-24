@@ -26,16 +26,26 @@ export function anuidadeEmDia(anuidade, agora = new Date()) {
   return (hojeSP(agora) <= '2027-01-31' ? /202[67]/ : /2027/).test(String(anuidade || ''));
 }
 
-export function montarRelacao(atletas, respostas, agora = new Date()) {
+// Resposta mais recente de cada atleta (empate na data: a de maior id).
+export function ultimasRespostas(respostas) {
   const ultima = new Map();
   for (const r of respostas) {
     const o = ultima.get(r.atleta_id);
     const d = o ? new Date(r.respondido_em) - new Date(o.respondido_em) : 1;
     if (d > 0 || (d === 0 && r.id > o.id)) ultima.set(r.atleta_id, r);
   }
+  return ultima;
+}
+
+export function situacaoImagem(resposta, agora = new Date()) {
+  return !resposta ? 'pendente' : new Date(resposta.valido_ate) <= agora ? 'vencido' : resposta.autoriza ? 'autorizado' : 'recusado';
+}
+
+export function montarRelacao(atletas, respostas, agora = new Date()) {
+  const ultima = ultimasRespostas(respostas);
   return atletas.map(a => {
     const r = ultima.get(a.id);
-    const situacao = !r ? 'pendente' : new Date(r.valido_ate) <= agora ? 'vencido' : r.autoriza ? 'autorizado' : 'recusado';
+    const situacao = situacaoImagem(r, agora);
     return {
       registro: a.registro, nome: a.nome || '', associacao: a.associacao || 'Sem associação', graduacao: a.graduacao || '',
       anuidade: a.anuidade || '', emDia: anuidadeEmDia(a.anuidade, agora), situacao,

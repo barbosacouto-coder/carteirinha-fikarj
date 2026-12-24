@@ -71,6 +71,7 @@
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-anuidades">Confirmar anuidades</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-descontos">Autorizar descontos 2027</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-presidentes">Presidentes · WhatsApp</a>
+    <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-renovacao">Renovação 2027 por associação</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-exames">Exames de faixa</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-imagem">Autorização de imagem</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-diplomas">Diplomas CNKB</a>
@@ -157,6 +158,22 @@
     </div>
     <p data-pres="status" role="status" class="text-sm text-slate-300">Abra a seção para consultar os presidentes.</p>
     <ul data-pres="lista" class="space-y-3"></ul>
+  </div>
+</details>
+
+<details id="presidencia-renovacao" class="my-4 rounded-xl border border-slate-700 bg-slate-900 p-4 text-white">
+  <summary class="cursor-pointer text-lg font-semibold">Renovação 2027 por associação · o que falta em cada uma</summary>
+  <div class="mt-4 space-y-4">
+    <p class="text-sm text-slate-300">Só atletas ativos (anuidade 2026 ou 2027). Para cada associação: quem já renovou 2027, quem falta renovar, quem ainda não respondeu a autorização de uso de imagem e quem está sem foto aprovada. O botão do WhatsApp abre a conversa com o presidente e a lista de nomes já escrita; você confere e toca em enviar.</p>
+    <div class="flex flex-wrap gap-2">
+      <button type="button" data-ren="atualizar" class="rounded-lg border border-slate-600 px-3 py-2 text-slate-200 disabled:opacity-50">Atualizar</button>
+      <button type="button" data-ren="excel" disabled class="rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white hover:bg-emerald-600 disabled:opacity-50">Baixar lista (Excel)</button>
+    </div>
+    <p data-ren="status" role="status" class="text-sm text-slate-300">Abra a seção para consultar a renovação.</p>
+    <div data-ren="conteudo" class="hidden space-y-4">
+      <div data-ren="cartoes" class="grid grid-cols-2 gap-3 lg:grid-cols-5"></div>
+      <div data-ren="tabela" class="overflow-x-auto rounded-xl border border-slate-700"></div>
+    </div>
   </div>
 </details>
 
@@ -940,7 +957,7 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
     $('presidenciaAbrirFotos').addEventListener('click', abrirFotosPendentes);
     let moduloPresidencia;
     let moduloAgenda;
-    let moduloPresidentes, moduloExames, moduloImagem, moduloDiplomas;
+    let moduloPresidentes, moduloExames, moduloImagem, moduloDiplomas, moduloRenovacao;
 
     const ABAS_FIN = [['visao','Visão geral'],['lancar','Lançar pagamentos'],['conciliacao','Conciliação e estornos'],['anuidades','Anuidades'],['descontos','Descontos 2027'],['processos','Processos Dan e Dangai']];
     function ativarAbaFinanceira(alvo) {
@@ -1010,6 +1027,8 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
           .catch(() => { $('presidencia-diplomas').querySelector('[data-dip="status"]').textContent = 'Não foi possível carregar os diplomas.'; }),
         (moduloPresidentes ??= import('./presidentes-contatos.js?v=2')).then(({ iniciarPresidentesContatos }) => iniciarPresidentesContatos(sb))
           .catch(() => { $('presidencia-presidentes').querySelector('[data-pres="status"]').textContent = 'Não foi possível carregar os presidentes.'; }),
+        (moduloRenovacao ??= import('./renovacao-associacoes.js')).then(({ iniciarRenovacaoAssociacoes }) => iniciarRenovacaoAssociacoes(sb))
+          .catch(() => { $('presidencia-renovacao').querySelector('[data-ren="status"]').textContent = 'Não foi possível carregar a renovação por associação.'; }),
         iniciarVisoesFinanceiras(),
       ]);
     }
