@@ -84,6 +84,21 @@
   </nav>
 </section>
 
+<details id="presidencia-indicadores" open class="my-4 rounded-xl border border-slate-700 bg-slate-900 p-4 text-white">
+  <summary class="cursor-pointer text-lg font-semibold">Indicadores da federação · filiados, renovação 2027, exames e diplomas</summary>
+  <div class="mt-4 space-y-4">
+    <div class="flex flex-wrap items-center gap-3">
+      <button type="button" data-ind="atualizar" class="rounded-lg border border-slate-600 px-3 py-2 text-slate-200 disabled:opacity-50">Atualizar</button>
+      <p data-ind="status" role="status" class="text-sm text-slate-300">Abra a seção para consultar os indicadores.</p>
+    </div>
+    <div data-ind="conteudo" class="hidden space-y-4">
+      <div data-ind="cartoes" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5"></div>
+      <p class="text-xs text-slate-400">Ativos = anuidade 2026 ou 2027. Ordenado pelas associações com mais filiados ativos.</p>
+      <div data-ind="tabela" class="overflow-x-auto rounded-xl border border-slate-700"></div>
+    </div>
+  </div>
+</details>
+
 <!-- Agenda e Arbitragem escondidas do menu em 24/12/2026 (nunca usadas). Para mostrar de novo, retire o atributo hidden. -->
 <details id="presidencia-agenda" hidden class="my-4 rounded-xl border border-slate-700 bg-slate-900 p-4 text-white">
   <summary class="cursor-pointer font-semibold">Agenda e responsabilidades</summary>
@@ -957,6 +972,7 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
     });
     $('presidenciaAbrirFotos').addEventListener('click', abrirFotosPendentes);
     let moduloPresidencia;
+    let moduloIndicadores;
     let moduloAgenda;
     let moduloPresidentes, moduloExames, moduloImagem, moduloDiplomas, moduloRenovacao;
 
@@ -1016,6 +1032,8 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
       abrirSecaoPresidencia();
       await Promise.all([
         carregar().then(() => protegerNomesFotos()).catch(e => console.warn('Proteção das fotos não concluída:', e)),
+        (moduloIndicadores ??= import('./indicadores-presidencia.js')).then(({ iniciarIndicadoresPresidencia }) => iniciarIndicadoresPresidencia(sb))
+          .catch(() => { $('presidencia-indicadores').querySelector('[data-ind="status"]').textContent = 'Não foi possível carregar os indicadores.'; }),
         (moduloPresidencia ??= import('./presidencia-visao.js')).then(({ iniciarVisaoPresidencia }) => iniciarVisaoPresidencia(sb))
           .catch(() => { $('presidenciaStatus').textContent = 'Indicadores indisponíveis. As áreas operacionais continuam acessíveis.'; }),
         (moduloAgenda ??= import('./agenda-institucional.js')).then(({ iniciarAgendaInstitucional }) => iniciarAgendaInstitucional(sb))
