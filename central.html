@@ -158,6 +158,7 @@
   <footer>Produzido por: Roosevelt Barbosa - Presidente da FIKARJ - Tel. (24) 98176-5707</footer>
 
   <script src="config.js"></script>
+  <script src="segundo-fator.js"></script>
   <script>
     (function () {
       'use strict';
@@ -306,6 +307,14 @@
       async function verificarAcesso() {
         const { data: s } = await sb.auth.getSession();
         if (!s || !s.session) { mostrarLogin(); return; }
+        // Segunda verificação: código de 6 números do aplicativo no celular.
+        const { data: tipoAcesso } = await sb.rpc('painel_acesso_tipo');
+        if (tipoAcesso) {
+          let liberado = true;
+          try { liberado = await FikarjSegundoFator.garantir(sb); }
+          catch (erroMfa) { console.warn('Segunda verificação indisponível:', erroMfa); }
+          if (!liberado) { mostrarLogin('Você saiu. Entre de novo quando estiver com o celular.'); return; }
+        }
         const { data: dono } = await sb.rpc('is_central_dono');
         if (dono === true) { mostrarCentral(s.session.user.email || '', 'admin'); return; }
         await sb.auth.signOut();

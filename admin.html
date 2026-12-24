@@ -614,6 +614,7 @@
   </div>
 
   <script src="config.js"></script>
+  <script src="segundo-fator.js"></script>
   <script src="cartao.js"></script>
   <script src="validade-carteirinha.js"></script>
   <script src="logos-associacoes.js"></script>
@@ -968,6 +969,14 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
     async function iniciar() {
       const { data: s } = await sb.auth.getSession();
       if (!s.session) return;
+      // Segunda verificação: quem tem acesso ao painel precisa do código do celular.
+      const { data: tipoAcesso } = await sb.rpc('painel_acesso_tipo');
+      if (tipoAcesso) {
+        let liberado = true;
+        try { liberado = await FikarjSegundoFator.garantir(sb); }
+        catch (erroMfa) { console.warn('Segunda verificação indisponível:', erroMfa); }
+        if (!liberado) { $('msgLogin').textContent = 'Você saiu. Entre de novo quando estiver com o celular.'; return; }
+      }
       const { data: adm } = await sb.from('admins').select('email');
       if (!adm || !adm.length) {
         const { data: papel } = await sb.rpc('pag_papel');
