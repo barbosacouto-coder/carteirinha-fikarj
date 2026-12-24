@@ -997,7 +997,7 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
       $('telaPainel').classList.remove('hidden');
       abrirSecaoPresidencia();
       await Promise.all([
-        carregar(),
+        carregar().then(() => protegerNomesFotos()).catch(e => console.warn('Proteção das fotos não concluída:', e)),
         (moduloPresidencia ??= import('./presidencia-visao.js')).then(({ iniciarVisaoPresidencia }) => iniciarVisaoPresidencia(sb))
           .catch(() => { $('presidenciaStatus').textContent = 'Indicadores indisponíveis. As áreas operacionais continuam acessíveis.'; }),
         (moduloAgenda ??= import('./agenda-institucional.js')).then(({ iniciarAgendaInstitucional }) => iniciarAgendaInstitucional(sb))
@@ -1174,7 +1174,7 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
       if (!['image/jpeg', 'image/png'].includes(file.type)) { msg.textContent = 'Formato inválido. Envie JPG ou PNG.'; return; }
       if (file.size > 1048576) { msg.textContent = 'Arquivo muito grande (máx. 1MB).'; return; }
       const ext = file.type === 'image/png' ? 'png' : 'jpg';
-      const path = editando.id + '.' + ext;
+      const path = nomeFotoAleatorio(ext); // nome secreto: ninguém adivinha o endereço da foto
       const up = await sb.storage.from('fotos-atletas').upload(path, file, { contentType: file.type, upsert: true });
       if (up.error) { msg.textContent = 'Erro ao enviar: ' + up.error.message; return; }
       const upd = await sb.from('atletas').update({ foto_url: path, foto_status: 'aprovada', foto_enviada_em: new Date().toISOString(), foto_motivo_rejeicao: null }).eq('id', editando.id);
@@ -1185,6 +1185,38 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
       atualizarFotoPreviewAdmin(editando);
       atualizarBadgeFotos();
     });
+    // Fotos com nome aleatório: troca nomes previsíveis (número do atleta, ex.: 247.jpg)
+    // por códigos secretos. Roda sozinho ao abrir o painel e só mexe em nomes previsíveis.
+    function nomeFotoAleatorio(ext) {
+      return crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '').slice(0, 8) + '.' + ext;
+    }
+    async function protegerNomesFotos() {
+      const previsivel = /^\d+\.(jpe?g|png)$/i;
+      const bucket = sb.storage.from('fotos-atletas');
+      let trocadas = 0;
+      for (const a of atletas) {
+        if (!a.foto_url || !previsivel.test(a.foto_url)) continue;
+        const antigo = a.foto_url;
+        const novo = nomeFotoAleatorio(antigo.split('.').pop().toLowerCase());
+        const mv = await bucket.move(antigo, novo);
+        if (mv.error) { console.warn('Foto não renomeada', antigo, mv.error.message); continue; }
+        const upd = await sb.from('atletas').update({ foto_url: novo }).eq('id', a.id).eq('foto_url', antigo).select('id');
+        if (upd.error || !upd.data || !upd.data.length) {
+          await bucket.move(novo, antigo); // desfaz para a carteirinha não ficar sem foto
+          continue;
+        }
+        a.foto_url = novo; trocadas++;
+      }
+      // Arquivos soltos (fotos antigas que não estão mais em nenhum cadastro) com nome previsível.
+      const emUso = new Set(atletas.map(a => a.foto_url).filter(Boolean));
+      const lista = await bucket.list('', { limit: 1000 });
+      for (const obj of (lista.data || [])) {
+        if (!previsivel.test(obj.name) || emUso.has(obj.name)) continue;
+        const mv = await bucket.move(obj.name, 'antigas/' + nomeFotoAleatorio(obj.name.split('.').pop().toLowerCase()));
+        if (!mv.error) trocadas++;
+      }
+      if (trocadas) console.info('Fotos protegidas com nome aleatório:', trocadas);
+    }
     async function removerFotoAtleta() {
       if (!editando || !editando.foto_url) return;
       const msg = $('f_fotoMsg'); msg.textContent = '';
