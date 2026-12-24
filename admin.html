@@ -67,7 +67,7 @@
     <a href="#presidencia-cadastro" class="block rounded-xl border border-slate-700 bg-slate-800 p-4 text-white hover:border-sky-400"><strong id="presidenciaFiliados" class="block text-3xl text-sky-200">—</strong><span class="font-semibold">Cadastros de filiados</span><span class="block text-xs text-slate-300">Cadastro Central</span></a>
   </div>
   <nav aria-label="Acessos da Presidência" class="mt-4 flex flex-wrap gap-2 text-sm">
-    <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-agenda">Agenda e responsabilidades</a>
+    <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-agenda" hidden>Agenda e responsabilidades</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-anuidades">Confirmar anuidades</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-descontos">Autorizar descontos 2027</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-presidentes">Presidentes · WhatsApp</a>
@@ -77,14 +77,15 @@
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-diplomas">Diplomas CNKB</a>
     <button type="button" onclick="abrirRanking()" class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800">Ver ranking publicado</button>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-ranking">Resultados e relatórios</a>
-    <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-arbitragem">Arbitragem</a>
+    <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-arbitragem" hidden>Arbitragem</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="?modulo=carteirinhas">Carteirinhas</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="?modulo=aniversariantes">Aniversariantes</a>
     <a class="rounded-lg border border-sky-400 px-3 py-2 font-semibold text-sky-100 hover:bg-slate-800" href="central.html">Central de painéis</a>
   </nav>
 </section>
 
-<details id="presidencia-agenda" class="my-4 rounded-xl border border-slate-700 bg-slate-900 p-4 text-white">
+<!-- Agenda e Arbitragem escondidas do menu em 24/12/2026 (nunca usadas). Para mostrar de novo, retire o atributo hidden. -->
+<details id="presidencia-agenda" hidden class="my-4 rounded-xl border border-slate-700 bg-slate-900 p-4 text-white">
   <summary class="cursor-pointer font-semibold">Agenda e responsabilidades</summary>
   <div class="mt-4 flex flex-wrap items-end gap-2">
     <label class="block text-sm">Situação
@@ -404,7 +405,7 @@
   </div>
   <p class="mt-2 text-xs text-gray-400">Um clique: guarda o histórico, recalcula e abre a revisão. Ao confirmar na revisão, publica o ranking dos atletas e o das associações na carteirinha.</p>
 </details>
-<details id="presidencia-arbitragem" class="my-4 rounded border border-gray-700 p-4 text-white"><summary>Arbitragem · Novos lançamentos</summary>
+<details id="presidencia-arbitragem" hidden class="my-4 rounded border border-gray-700 p-4 text-white"><summary>Arbitragem · Novos lançamentos</summary>
 <form id="formLancarArbitragem" class="mt-3 grid gap-2">
 <label>Tipo <select name="tipo" class="bg-gray-800"><option>Escala</option><option>Avaliação</option><option>Pagamento</option></select></label>
 <label>Evento <input name="evento" required maxlength="180" class="rounded bg-gray-800 p-2"></label>
