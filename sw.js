@@ -17,6 +17,7 @@ const PRECACHE = [
   './config.js',
   './indicadores-presidencia.js',
   './relatorio-anual.js',
+  './anuidades-controle.js',
   './segundo-fator.js',
   './pwa.js',
   './renovacao-associacoes.js',
