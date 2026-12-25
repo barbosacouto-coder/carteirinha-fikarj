@@ -207,7 +207,19 @@
   <script>
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } });
     montarCartao('cartaoMount');
-    let atual = null, cpfAtual = null, nascAtual = null;
+    let atual = null, cpfAtual = null, nascAtual = null, pedidoFoto = 0;
+    // Pasta de fotos privada: o atleta recebe um link temporário da própria foto (CPF + nascimento).
+    definirResolverFoto(async () => {
+      if (!cpfAtual || !nascAtual) return null;
+      const resp = await fetch(SUPABASE_URL + '/functions/v1/foto-atleta', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + SUPABASE_KEY, 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cpf: cpfAtual, nascimento: nascAtual })
+      });
+      if (!resp.ok) return null;
+      const out = await resp.json().catch(() => ({}));
+      return out.url || null;
+    });
 
     const cpfEl = document.getElementById('cpf');
     cpfEl.addEventListener('input', () => {
@@ -366,11 +378,14 @@
         statusEl.textContent = 'Você ainda não enviou foto. É opcional.';
         statusEl.className = 'text-xs mb-3 min-h-[1rem] text-gray-500';
       }
+      prevBox.classList.add('hidden');
+      const pedido = ++pedidoFoto;
       if (linha.foto_url && (status === 'aprovada' || status === 'pendente')) {
-        prevImg.src = FOTOS_BASE_URL + linha.foto_url;
-        prevBox.classList.remove('hidden');
-      } else {
-        prevBox.classList.add('hidden');
+        obterUrlFoto(linha.foto_url).then(url => {
+          if (!url || pedido !== pedidoFoto || !cpfAtual) return;
+          prevImg.src = url;
+          prevBox.classList.remove('hidden');
+        });
       }
     }
 

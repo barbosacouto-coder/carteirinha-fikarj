@@ -796,6 +796,11 @@
   </script>
   <script>
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    // Pasta de fotos privada: o admin abre cada foto por um link temporário (sessão com código do celular).
+    definirResolverFoto(async caminho => {
+      const { data, error } = await sb.storage.from('fotos-atletas').createSignedUrl(caminho, 3600);
+      return error ? null : data?.signedUrl || null;
+    });
     import('./ranking-historico.js?v=9').then(({ iniciarHistoricoRanking }) => iniciarHistoricoRanking(sb, abrirPreviaHistorico, () => atletas))
       .catch(() => { document.getElementById('historicoRankingStatus').textContent = 'Não foi possível abrir o módulo de histórico.'; });
     let atletas = [], assocs = [], editando = null, importPend = null, presidentePorRegistro = new Map();
@@ -1221,11 +1226,14 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
         return;
       }
       input.disabled = false;
+      img.classList.add('hidden'); img.removeAttribute('src');
       if (a.foto_url) {
-        img.src = FOTOS_BASE_URL + a.foto_url + '?t=' + Date.now();
-        img.classList.remove('hidden');
-      } else {
-        img.classList.add('hidden'); img.removeAttribute('src');
+        const caminho = a.foto_url;
+        obterUrlFoto(caminho).then(url => {
+          if (!url || !editando || editando.foto_url !== caminho) return;
+          img.src = url;
+          img.classList.remove('hidden');
+        });
       }
       const rotulos = { pendente: 'Pendente de aprovação (enviada pelo próprio atleta)', aprovada: 'Aprovada — aparece na carteirinha', rejeitada: 'Rejeitada' + (a.foto_motivo_rejeicao ? ': ' + a.foto_motivo_rejeicao : '') };
       statusEl.textContent = a.foto_status ? rotulos[a.foto_status] : 'Nenhuma foto enviada.';
@@ -1305,9 +1313,11 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
       pendentes.forEach(a => {
         const row = document.createElement('div');
         row.className = 'flex items-center gap-3 bg-gray-950/60 border border-gray-800 rounded-lg p-3';
-        row.innerHTML = `<img src="${FOTOS_BASE_URL}${a.foto_url}" class="w-14 h-[70px] object-cover rounded-lg border border-gray-700 flex-shrink-0" alt="">
+        row.innerHTML = `<img class="w-14 h-[70px] object-cover rounded-lg border border-gray-700 flex-shrink-0" alt="">
           <div class="flex-1 min-w-0"><p class="text-gray-100 font-semibold text-sm truncate">${a.nome}</p><p class="text-gray-500 text-xs">Reg. ${a.registro == null ? '-' : String(a.registro).padStart(4, '0')} · ${a.associacao || ''}</p></div>
           <div class="flex gap-2 flex-shrink-0"><button class="bg-green-600 hover:bg-green-500 text-white text-xs font-bold px-3 py-2 rounded-lg">Aprovar</button><button class="bg-red-700 hover:bg-red-600 text-white text-xs font-bold px-3 py-2 rounded-lg">Rejeitar</button></div>`;
+        const miniatura = row.querySelector('img');
+        obterUrlFoto(a.foto_url).then(url => { if (url) miniatura.src = url; });
         const [btnAprovar, btnRejeitar] = row.querySelectorAll('button');
         btnAprovar.onclick = () => aprovarFoto(a);
         btnRejeitar.onclick = () => rejeitarFoto(a);

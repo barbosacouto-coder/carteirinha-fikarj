@@ -74,7 +74,9 @@ const _fotoBase64Cache = {};
 async function carregarFotoBase64(caminho) {
   if (_fotoBase64Cache[caminho]) return _fotoBase64Cache[caminho];
   try {
-    const resp = await fetch(FOTOS_BASE_URL + caminho);
+    const url = await obterUrlFoto(caminho);
+    if (!url) return null;
+    const resp = await fetch(url);
     if (!resp.ok) return null;
     const blob = await resp.blob();
     const b64 = await new Promise((res, rej) => {
