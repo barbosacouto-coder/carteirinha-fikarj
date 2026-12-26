@@ -125,6 +125,7 @@
           <button type="button" data-painel="competicoes-2027" class="presPainel bg-gray-800 hover:bg-gray-700 border border-sky-700 text-white font-bold text-xs px-3 py-2 rounded-lg">Competições 2027</button>
           <button type="button" data-painel="central-politica" class="presPainel bg-gray-800 hover:bg-gray-700 border border-sky-700 text-white font-bold text-xs px-3 py-2 rounded-lg">Central Política</button>
           <button id="btnPresEventos" type="button" class="bg-gray-800 hover:bg-gray-700 border border-sky-700 text-white font-bold text-xs px-3 py-2 rounded-lg">Inscrever em eventos</button>
+          <button id="btnPresDestaque" type="button" class="bg-gray-800 hover:bg-gray-700 border border-amber-500 text-amber-200 font-bold text-xs px-3 py-2 rounded-lg">🏆 Atleta destaque 2026</button>
           <a href="https://www.fikarj.com.br/admin/SolicitacoesExamesFaixa" target="_blank" rel="noopener noreferrer" title="Abre a página de exames no site da federação. É preciso estar logado no fikarj.com.br." class="bg-gray-800 hover:bg-gray-700 border border-sky-700 text-white font-bold text-xs px-3 py-2 rounded-lg">Exames de faixa ↗</a>
           <button id="btnPresidente" type="button" class="bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs px-3 py-2 rounded-lg">Abrir área do presidente</button>
         </div>
@@ -148,6 +149,7 @@
         <p id="presRodape" class="text-[11px] text-gray-500 mt-2"></p>
       </div>
       <div id="presEventos" class="hidden mt-3"></div>
+      <div id="presDestaque" class="hidden mt-3 rounded-lg border border-amber-700/70 bg-gray-950/60 p-3"></div>
     </div>
     <div id="rankingAssocBox" class="hidden w-full max-w-xl bg-gray-900/80 border border-gray-800 rounded-xl p-4 text-sm text-center mb-6">
       <p class="text-gray-400 text-xs uppercase tracking-wider mb-1">Ranking das associações FIKARJ 2026</p>
@@ -197,6 +199,7 @@
   <script src="cartao.js"></script>
   <script src="validade-carteirinha.js"></script>
   <script src="eventos-inscricoes.js"></script>
+  <script src="destaque-presidente.js"></script>
   <script src="anuidade-portal.js"></script>
   <script>
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } });
@@ -460,6 +463,7 @@
         rab.classList.add('hidden');
       }
       presDados = null; presAssoc = null;
+      window.FikarjDestaque.limpar();
       document.getElementById('presConteudo').classList.add('hidden');
       document.getElementById('presidenteBox').classList.toggle('hidden', !linha.presidente_de);
       document.getElementById('presSigla').textContent = linha.presidente_de || '';
@@ -560,6 +564,7 @@
     });
     document.querySelectorAll('.presAba').forEach(b => b.addEventListener('click', () => { presAba = b.dataset.presaba; presRender(); }));
     document.getElementById('btnPresEventos').addEventListener('click', () => window.FikarjEventos.abrirPresidente(sb, cpfAtual, nascAtual));
+    document.getElementById('btnPresDestaque').addEventListener('click', () => window.FikarjDestaque.abrir(sb, cpfAtual, nascAtual));
     // Painéis só para presidentes (Competições 2027, Central Política): o banco confere CPF + nascimento antes de devolver.
     document.querySelectorAll('.presPainel').forEach(btn => btn.addEventListener('click', async () => {
       const rotulo = btn.textContent;
@@ -584,6 +589,7 @@
       document.getElementById('estudoKatasBox').classList.add('hidden');
       atual = null; cpfAtual = null; nascAtual = null; linhaAtual = null; imagemStatus = null;
       window.FikarjEventos.limparAtleta();
+      window.FikarjDestaque.limpar();
       document.getElementById('telaImagem').classList.add('hidden');
       window.FikarjAnuidade.limpar();
       document.getElementById('formLogin').reset();

@@ -72,6 +72,7 @@
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-descontos">Autorizar descontos 2027</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-presidentes">Presidentes · WhatsApp</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-eventos-portal">Cursos, seminários e encontros</a>
+    <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-destaques">Atletas destaque (Melhores do Ano)</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-anuidade-comprovantes">Comprovantes de anuidade</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-anuidades-controle">Controle de anuidades 2027</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-renovacao">Renovação 2027 por associação</a>
@@ -206,6 +207,19 @@
     <p data-evp="status" role="status" class="text-sm text-slate-300">Abra a seção para ver os eventos.</p>
     <div data-evp="lista" class="grid grid-cols-1 gap-3 lg:grid-cols-2"></div>
     <div data-evp="detalhe" class="space-y-3"></div>
+  </div>
+</details>
+
+<details id="presidencia-destaques" class="my-4 rounded-xl border border-slate-700 bg-slate-900 p-4 text-white">
+  <summary class="cursor-pointer text-lg font-semibold">Melhores do Ano · atletas destaque indicados pelos presidentes</summary>
+  <div class="mt-4 space-y-3">
+    <p class="text-sm text-slate-300">Cada presidente indica, na Área do presidente do portal, um atleta destaque da própria associação (só atletas com anuidade em dia). Ele pode trocar ou retirar a indicação até o prazo do edital. Aqui aparecem todas as associações com presidente cadastrado, indicadas ou não.</p>
+    <div class="flex flex-wrap gap-2"><button type="button" data-dst="atualizar" class="rounded-lg border border-slate-600 px-3 py-2 text-slate-200">Atualizar</button><button type="button" data-dst="baixar" class="rounded-lg border border-slate-600 px-3 py-2 text-slate-200">Baixar planilha</button></div>
+    <p data-dst="status" role="status" class="text-sm text-slate-300">Abra a seção para ver as indicações.</p>
+    <div class="overflow-x-auto rounded-lg border border-slate-700">
+      <table class="w-full text-sm"><thead class="bg-slate-950 text-left text-xs uppercase text-slate-400"><tr><th class="p-2">Associação</th><th class="p-2">Presidente</th><th class="p-2">Atleta destaque</th><th class="p-2">Motivo</th><th class="p-2">Indicado em</th></tr></thead>
+      <tbody data-dst="corpo" class="divide-y divide-slate-800 text-slate-200"></tbody></table>
+    </div>
   </div>
 </details>
 
@@ -1140,6 +1154,8 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
           .catch(() => { $('presidencia-presidentes').querySelector('[data-pres="status"]').textContent = 'Não foi possível carregar os presidentes.'; }),
         import('./eventos-portal-admin.js').then(({ iniciarEventosPortal }) => iniciarEventosPortal(sb))
           .catch(() => { $('presidencia-eventos-portal').querySelector('[data-evp="status"]').textContent = 'Não foi possível carregar os eventos.'; }),
+        import('./destaques-admin.js').then(({ iniciarDestaquesAdmin }) => iniciarDestaquesAdmin(sb))
+          .catch(() => { $('presidencia-destaques').querySelector('[data-dst="status"]').textContent = 'Não foi possível carregar as indicações.'; }),
         import('./anuidades-comprovantes-admin.js').then(({ iniciarComprovantesAnuidade }) => iniciarComprovantesAnuidade(sb))
           .catch(() => { $('presidencia-anuidade-comprovantes').querySelector('[data-anc="status"]').textContent = 'Não foi possível carregar os comprovantes.'; }),
         import('./anuidades-controle.js').then(({ iniciarControleAnuidades }) => iniciarControleAnuidades(sb))
