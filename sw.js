@@ -1,7 +1,7 @@
 // Service worker do Portal FIKARJ.
 // A cada publicacao relevante, mude VERSION: o navegador detecta o sw.js diferente,
 // baixa tudo de novo e avisa o usuario para atualizar.
-const VERSION = 'v59';
+const VERSION = 'v60';
 const CACHE = 'fikarj-' + VERSION;
 
 const PRECACHE = [
@@ -22,6 +22,8 @@ const PRECACHE = [
   './anuidades-controle.js',
   './eventos-portal-admin.js',
   './eventos-inscricoes.js',
+  './anuidade-portal.js',
+  './anuidades-comprovantes-admin.js',
   './segundo-fator.js',
   './pwa.js',
   './renovacao-associacoes.js',

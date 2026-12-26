@@ -40,8 +40,8 @@ export function montarControle({ atletas = [], cobrancas = [], tabela = [], asso
   const pessoas = atletas.filter(ativo).map(a => {
     const c = porAtleta.get(a.id) || {};
     const categoria = c.categoria || null;
-    const renovou = String(a.anuidade).trim() === String(ANO);
     const lancado = c.status_fikarj === 'pago';
+    const renovou = String(a.anuidade).trim() === String(ANO) || lancado;
     return {
       id: a.id,
       nome: nomeProprio(a.nome),
@@ -54,7 +54,7 @@ export function montarControle({ atletas = [], cobrancas = [], tabela = [], asso
       precoAgora: categoria ? precoNaData(tabela, 'anuidade_fikarj', categoria, dia) : null,
       precoDepois: categoria ? precoNaData(tabela, 'anuidade_fikarj', categoria, diaDepois) : null,
       preta: categoria === 'preta',
-      cnkbEmDia: String(a.anuidade_cnkb ?? '').trim() === String(ANO),
+      cnkbEmDia: String(a.anuidade_cnkb ?? '').trim() === String(ANO) || c.status_cnkb === 'pago',
     };
   });
 
@@ -155,7 +155,7 @@ export function iniciarControleAnuidades(sb) {
     const { total: t, desconto } = dados;
     q('aviso').textContent = desconto
       ? `O valor com desconto vale até ${dataBR(desconto)}. Depois dessa data, o que falta receber sobe de ${moeda.format(t.aReceberAgora)} para ${moeda.format(t.aReceberDepois)}.`
-      : 'O prazo do valor com desconto já passou. Os valores abaixo usam a tabela atual.';
+      : 'Valores da Tabela Oficial de Custas 2027: faixa preta R$ 150, 1º Kyu R$ 75 e 10º ao 2º Kyu R$ 55, a pagar até 28/02/2027.';
     q('cartoes').replaceChildren(
       cartao('Atletas ativos', t.ativos, 'text-sky-200'),
       cartao('Já renovaram 2027', `${t.renovaram} (${t.renovacaoPct}%)`, 'text-emerald-300'),
@@ -220,8 +220,8 @@ export function iniciarControleAnuidades(sb) {
     try {
       const [atletas, cobrancas, tabelaValores, associacoes] = await Promise.all([
         buscarTudo(() => sb.from('atletas').select('id,nome,associacao,anuidade,anuidade_cnkb,graduacao').in('anuidade', ['2026', '2027']).order('id')),
-        buscarTudo(() => sb.from('pag_v_anuidades_2027').select('atleta_id,categoria,status_fikarj,valor_fikarj').order('atleta_id')),
-        sb.from('pag_tabela_valores').select('ano,tipo,categoria,valor,valido_ate').eq('ano', ANO).then(({ data, error }) => { if (error) throw error; return data || []; }),
+        buscarTudo(() => sb.from('pag_v_anuidades_2027').select('atleta_id,categoria,status_fikarj,valor_fikarj,status_cnkb').order('atleta_id')),
+        sb.rpc('pag_tabela_anuidade_2027').then(({ data, error }) => { if (error) throw error; return data || []; }),
         buscarTudo(() => sb.from('associacoes').select('sigla,nome').order('sigla')),
       ]);
       dados = montarControle({ atletas, cobrancas, tabela: tabelaValores, associacoes });

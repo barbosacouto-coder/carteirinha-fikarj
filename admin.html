@@ -72,6 +72,7 @@
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-descontos">Autorizar descontos 2027</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-presidentes">Presidentes · WhatsApp</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-eventos-portal">Cursos, seminários e encontros</a>
+    <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-anuidade-comprovantes">Comprovantes de anuidade</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-anuidades-controle">Controle de anuidades 2027</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-renovacao">Renovação 2027 por associação</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-exames">Exames de faixa</a>
@@ -208,10 +209,22 @@
   </div>
 </details>
 
+<details id="presidencia-anuidade-comprovantes" class="my-4 rounded-xl border border-slate-700 bg-slate-900 p-4 text-white">
+  <summary class="cursor-pointer text-lg font-semibold">Comprovantes de anuidade 2027 · enviados pela carteirinha</summary>
+  <div class="mt-4 space-y-4">
+    <p class="text-sm text-slate-300">O atleta paga o Pix da anuidade FIKARJ (e da CNKB, se for faixa preta) no valor da graduação dele e envia o comprovante pela carteirinha. Confira o comprovante e toque em "Confirmar pagamento": o pagamento é lançado no Financeiro, a anuidade fica em dia na carteirinha e o atleta passa a contar como pago no Controle de anuidades. A anuidade CNKB entra como recebida pela FIKARJ para repasse à Confederação.</p>
+    <button type="button" data-anc="atualizar" class="rounded-lg border border-slate-600 px-3 py-2 text-slate-200">Atualizar</button>
+    <p data-anc="status" role="status" class="text-sm text-slate-300">Abra a seção para ver os comprovantes.</p>
+    <div data-anc="pendentes" class="grid grid-cols-1 gap-3 lg:grid-cols-2"></div>
+    <p data-anc="conferidosTitulo" class="hidden text-sm font-semibold text-slate-300">Conferidos recentemente</p>
+    <div data-anc="conferidos" class="grid grid-cols-1 gap-3 lg:grid-cols-2"></div>
+  </div>
+</details>
+
 <details id="presidencia-anuidades-controle" class="my-4 rounded-xl border border-slate-700 bg-slate-900 p-4 text-white">
   <summary class="cursor-pointer text-lg font-semibold">Controle de anuidades 2027 · quem pagou, quem falta e quanto falta receber</summary>
   <div class="mt-4 space-y-4">
-    <p class="text-sm text-slate-300">Só atletas ativos (anuidade 2026 ou 2027). "Renovaram" segue o cadastro do atleta. "Falta receber" usa a tabela de valores 2027 do Financeiro. "Sem pagamento lançado" são atletas com 2027 no cadastro sem o pagamento registrado no Financeiro.</p>
+    <p class="text-sm text-slate-300">Só atletas ativos (anuidade 2026 ou 2027). "Renovaram" segue o cadastro do atleta. "Falta receber" usa a Tabela Oficial de Custas 2027 (a mesma do Financeiro e da carteirinha). "Sem pagamento lançado" são atletas com 2027 no cadastro sem o pagamento registrado no Financeiro.</p>
     <div class="flex flex-wrap gap-2">
       <button type="button" data-anu="atualizar" class="rounded-lg border border-slate-600 px-3 py-2 text-slate-200 disabled:opacity-50">Atualizar</button>
       <button type="button" data-anu="excel" disabled class="rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white hover:bg-emerald-600 disabled:opacity-50">Baixar planilha (Excel)</button>
@@ -1106,6 +1119,8 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
           .catch(() => { $('presidencia-presidentes').querySelector('[data-pres="status"]').textContent = 'Não foi possível carregar os presidentes.'; }),
         import('./eventos-portal-admin.js').then(({ iniciarEventosPortal }) => iniciarEventosPortal(sb))
           .catch(() => { $('presidencia-eventos-portal').querySelector('[data-evp="status"]').textContent = 'Não foi possível carregar os eventos.'; }),
+        import('./anuidades-comprovantes-admin.js').then(({ iniciarComprovantesAnuidade }) => iniciarComprovantesAnuidade(sb))
+          .catch(() => { $('presidencia-anuidade-comprovantes').querySelector('[data-anc="status"]').textContent = 'Não foi possível carregar os comprovantes.'; }),
         import('./anuidades-controle.js').then(({ iniciarControleAnuidades }) => iniciarControleAnuidades(sb))
           .catch(() => { $('presidencia-anuidades-controle').querySelector('[data-anu="status"]').textContent = 'Não foi possível carregar o controle de anuidades.'; }),
         (moduloRenovacao ??= import('./renovacao-associacoes.js')).then(({ iniciarRenovacaoAssociacoes }) => iniciarRenovacaoAssociacoes(sb))
