@@ -39,7 +39,17 @@ export function lerFormularioEvento(campos, hoje = hojeSP()) {
 
 export function resumoInscritos(inscricoes, valor) {
   const pagos = inscricoes.filter(i => i.pago).length;
-  return { total: inscricoes.length, pagos, aPagar: Number(valor) > 0 ? inscricoes.length - pagos : 0, recebido: pagos * (Number(valor) || 0) };
+  const aguardando = Number(valor) > 0 ? inscricoes.filter(i => !i.pago && i.comprovante_path && !i.comprovante_recusado).length : 0;
+  return { total: inscricoes.length, pagos, aguardando, aPagar: Number(valor) > 0 ? inscricoes.length - pagos : 0, recebido: pagos * (Number(valor) || 0) };
+}
+
+// Situação do pagamento de uma inscrição, para a coluna do admin.
+export function situacaoPagamento(i, valor) {
+  if (!(Number(valor) > 0)) return 'Gratuito';
+  if (i.pago) return 'Confirmado';
+  if (i.comprovante_path && i.comprovante_recusado) return 'Recusado: ' + i.comprovante_recusado;
+  if (i.comprovante_path) return 'Aguardando sua confirmação';
+  return 'Sem comprovante';
 }
 
 function el(tag, texto = '', classe = '') {
@@ -61,14 +71,14 @@ export function iniciarEventosPortal(sb) {
     status.textContent = 'Consultando eventos…';
     const [ev, ins] = await Promise.all([
       sb.from('portal_eventos').select('*').order('data', { ascending: false }).order('id', { ascending: false }),
-      sb.from('portal_inscricoes').select('evento_id,pago'),
+      sb.from('portal_inscricoes').select('evento_id,pago,comprovante_path,comprovante_recusado'),
     ]);
     if (ev.error || ins.error) { status.textContent = 'Não foi possível consultar os eventos. Tente de novo.'; return; }
     eventos = ev.data || [];
     contagem = new Map();
     for (const i of ins.data || []) {
-      const c = contagem.get(i.evento_id) || { total: 0, pagos: 0 };
-      c.total++; if (i.pago) c.pagos++;
+      const c = contagem.get(i.evento_id) || { total: 0, pagos: 0, aguardando: 0 };
+      c.total++; if (i.pago) c.pagos++; else if (i.comprovante_path && !i.comprovante_recusado) c.aguardando++;
       contagem.set(i.evento_id, c);
     }
     carregado = true;
@@ -80,7 +90,7 @@ export function iniciarEventosPortal(sb) {
   function desenharLista() {
     const hoje = hojeSP();
     lista.replaceChildren(...eventos.map(e => {
-      const c = contagem.get(e.id) || { total: 0, pagos: 0 };
+      const c = contagem.get(e.id) || { total: 0, pagos: 0, aguardando: 0 };
       const prazo = e.inscricoes_ate || e.data;
       const situacao = e.data < hoje ? 'Já aconteceu' : !e.aberto ? 'Inscrições encerradas' : prazo < hoje ? 'Prazo terminou' : 'Inscrições abertas';
       const card = el('div', '', 'rounded-xl border border-slate-700 bg-slate-800 p-3');
@@ -88,7 +98,8 @@ export function iniciarEventosPortal(sb) {
         el('p', e.titulo, 'font-semibold'),
         el('p', [TIPOS[e.tipo], dataBR(e.data) + (e.horario ? ' · ' + e.horario : ''), e.local, Number(e.valor) > 0 ? moeda.format(Number(e.valor)) : 'Gratuito',
           e.publico === 'faixas_pretas' ? 'Só faixas pretas' : null, e.vagas ? e.vagas + ' vagas' : null].filter(Boolean).join(' · '), 'text-xs text-slate-300'),
-        el('p', `${situacao} · inscrições até ${dataBR(prazo)} · ${c.total} inscrito(s)` + (Number(e.valor) > 0 ? ` · ${c.pagos} pago(s)` : ''), 'text-xs text-sky-200 mt-1'));
+        el('p', `${situacao} · inscrições até ${dataBR(prazo)} · ${c.total} inscrito(s)` + (Number(e.valor) > 0 ? ` · ${c.pagos} confirmado(s)` : ''), 'text-xs text-sky-200 mt-1'));
+      if (c.aguardando) card.append(el('p', `${c.aguardando} comprovante(s) esperando a sua confirmação`, 'text-xs font-semibold text-amber-300 mt-1'));
       const botoes = el('div', '', 'mt-2 flex flex-wrap gap-2');
       const botao = (rotulo, acao, classe) => {
         const b = el('button', rotulo, classe || 'rounded-lg border border-slate-600 px-3 py-1 text-xs text-slate-100 hover:bg-slate-700');
@@ -137,7 +148,7 @@ export function iniciarEventosPortal(sb) {
     const ev = eventos.find(e => e.id === id);
     detalhe.replaceChildren(el('p', 'Consultando inscritos…', 'text-sm text-slate-300'));
     const { data, error } = await sb.from('portal_inscricoes')
-      .select('id,pago,inscrito_por,criado_em,atletas(registro,nome,associacao,graduacao)')
+      .select('id,pago,inscrito_por,criado_em,comprovante_path,comprovante_enviado_em,comprovante_recusado,atletas(registro,nome,associacao,graduacao)')
       .eq('evento_id', id).order('criado_em');
     if (error) { detalhe.replaceChildren(el('p', 'Não foi possível consultar os inscritos.', 'text-sm text-red-300')); return; }
     const linhas = (data || []).map(i => ({ ...i, a: i.atletas || {} }))
@@ -149,20 +160,46 @@ export function iniciarEventosPortal(sb) {
     excel.type = 'button'; excel.disabled = !linhas.length;
     excel.addEventListener('click', () => baixarExcel(ev, linhas));
     topo.append(excel);
-    const resumo = el('p', `${r.total} inscrito(s)` + (Number(ev.valor) > 0 ? ` · ${r.pagos} pago(s) · ${r.aPagar} falta(m) pagar · recebido ${moeda.format(r.recebido)}` : ''), 'text-sm text-slate-300');
+    const resumo = el('p', `${r.total} inscrito(s)` + (Number(ev.valor) > 0 ? ` · ${r.pagos} confirmado(s) · ${r.aguardando} esperando sua confirmação · ${r.aPagar} sem pagamento confirmado · recebido ${moeda.format(r.recebido)}` : ''), 'text-sm text-slate-300');
     const tabela = el('table', '', 'w-full min-w-[40rem] text-left text-sm');
     const cab = el('tr', '', 'text-slate-400');
-    for (const t of ['Atleta', 'Associação', 'Graduação', 'Inscrito por', ...(Number(ev.valor) > 0 ? ['Pago'] : []), '']) { const th = el('th', t, 'p-2'); th.scope = 'col'; cab.append(th); }
+    for (const t of ['Atleta', 'Associação', 'Graduação', 'Inscrito por', ...(Number(ev.valor) > 0 ? ['Comprovante', 'Confirmado'] : []), '']) { const th = el('th', t, 'p-2'); th.scope = 'col'; cab.append(th); }
     const corpo = el('tbody', '', 'divide-y divide-slate-800');
     for (const l of linhas) {
       const tr = el('tr');
       tr.append(el('td', l.a.nome || '', 'p-2'), el('td', l.a.associacao || '', 'p-2'), el('td', l.a.graduacao || '', 'p-2'), el('td', INSCRITO_POR[l.inscrito_por] || l.inscrito_por, 'p-2'));
       if (Number(ev.valor) > 0) {
+        const tdC = el('td', '', 'p-2 text-xs');
+        tdC.append(el('span', situacaoPagamento(l, ev.valor), l.pago ? 'block text-emerald-300' : l.comprovante_recusado ? 'block text-red-300' : l.comprovante_path ? 'block text-amber-300' : 'block text-slate-400'));
+        if (l.comprovante_path) {
+          const ver = el('button', 'Ver comprovante' + (l.comprovante_enviado_em ? ' (' + dataBR(l.comprovante_enviado_em) + ')' : ''), 'mt-1 text-sky-300 underline');
+          ver.type = 'button';
+          ver.addEventListener('click', async () => {
+            const janela = window.open('', '_blank');
+            const { data: link, error: eL } = await sb.storage.from('comprovantes').createSignedUrl(l.comprovante_path, 600);
+            if (eL || !link?.signedUrl) { if (janela) janela.close(); status.textContent = 'Não foi possível abrir o comprovante.'; return; }
+            if (janela) janela.location.href = link.signedUrl; else window.location.href = link.signedUrl;
+          });
+          tdC.append(ver);
+          if (!l.pago && !l.comprovante_recusado) {
+            const recusar = el('button', 'Recusar', 'mt-1 ml-2 text-red-300 underline');
+            recusar.type = 'button';
+            recusar.addEventListener('click', async () => {
+              const motivo = (prompt('Por que o comprovante não foi aceito? O atleta vai ler este motivo.', 'valor ou data não conferem') || '').trim().slice(0, 200);
+              if (!motivo) return;
+              const { error: eR } = await sb.from('portal_inscricoes').update({ comprovante_recusado: motivo }).eq('id', l.id);
+              if (eR) { status.textContent = 'Não foi possível recusar.'; return; }
+              await carregar();
+            });
+            tdC.append(recusar);
+          }
+        }
+        tr.append(tdC);
         const td = el('td', '', 'p-2'); const cx = document.createElement('input');
-        cx.type = 'checkbox'; cx.checked = !!l.pago; cx.setAttribute('aria-label', `Pagamento de ${l.a.nome}`);
+        cx.type = 'checkbox'; cx.checked = !!l.pago; cx.setAttribute('aria-label', `Confirmar pagamento de ${l.a.nome}`);
         cx.addEventListener('change', async () => {
           cx.disabled = true;
-          const { error: e2 } = await sb.from('portal_inscricoes').update({ pago: cx.checked }).eq('id', l.id);
+          const { error: e2 } = await sb.from('portal_inscricoes').update(cx.checked ? { pago: true, comprovante_recusado: null } : { pago: false }).eq('id', l.id);
           cx.disabled = false;
           if (e2) { cx.checked = !cx.checked; status.textContent = 'Não foi possível marcar o pagamento.'; return; }
           await carregar();
@@ -191,7 +228,7 @@ export function iniciarEventosPortal(sb) {
       const wb = XLSX.utils.book_new();
       const ws = XLSX.utils.json_to_sheet(linhas.map(l => ({
         'Registro': l.a.registro ?? '', 'Atleta': l.a.nome || '', 'Associação': l.a.associacao || '', 'Graduação': l.a.graduacao || '',
-        'Inscrito por': INSCRITO_POR[l.inscrito_por] || l.inscrito_por, ...(Number(ev.valor) > 0 ? { 'Pago': l.pago ? 'Sim' : 'Não' } : {}),
+        'Inscrito por': INSCRITO_POR[l.inscrito_por] || l.inscrito_por, ...(Number(ev.valor) > 0 ? { 'Pagamento': situacaoPagamento(l, ev.valor) } : {}),
         'Inscrito em': dataBR(l.criado_em),
       })));
       ws['!autofilter'] = { ref: ws['!ref'] };

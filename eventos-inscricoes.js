@@ -20,8 +20,11 @@
   function situacaoEvento(ev) {
     const pago = Number(ev.valor) > 0;
     if (ev.inscrito) {
-      if (ev.pago) return { texto: 'Inscrito · pagamento confirmado', cor: 'text-green-400', podeInscrever: false, podeCancelar: false, mostrarPix: false };
-      return { texto: pago ? 'Inscrito · falta pagar' : 'Inscrito', cor: pago ? 'text-amber-300' : 'text-green-400', podeInscrever: false, podeCancelar: !!ev.aberto, mostrarPix: pago };
+      if (ev.pago) return { texto: pago ? 'Inscrição confirmada · pagamento conferido pela FIKARJ' : 'Inscrito', cor: 'text-green-400', podeInscrever: false, podeCancelar: false, mostrarPix: false, enviarComprovante: false };
+      if (!pago) return { texto: 'Inscrito', cor: 'text-green-400', podeInscrever: false, podeCancelar: !!ev.aberto, mostrarPix: false, enviarComprovante: false };
+      if (ev.comprovante_recusado) return { texto: 'A FIKARJ não aceitou o comprovante: ' + ev.comprovante_recusado + '. Envie outro.', cor: 'text-red-400', podeInscrever: false, podeCancelar: !!ev.aberto, mostrarPix: true, enviarComprovante: true };
+      if (ev.comprovante_enviado_em) return { texto: 'Comprovante enviado em ' + dataBR(ev.comprovante_enviado_em) + ' · aguardando a confirmação da FIKARJ', cor: 'text-amber-300', podeInscrever: false, podeCancelar: false, mostrarPix: false, enviarComprovante: true, reenviar: true };
+      return { texto: 'Inscrito · falta enviar o comprovante do Pix', cor: 'text-amber-300', podeInscrever: false, podeCancelar: !!ev.aberto, mostrarPix: true, enviarComprovante: true };
     }
     if (ev.impedimento) return { texto: ev.impedimento, cor: 'text-gray-400', podeInscrever: false, podeCancelar: false, mostrarPix: false };
     return { texto: 'Inscrições abertas até ' + dataBR(ev.inscricoes_ate), cor: 'text-sky-300', podeInscrever: true, podeCancelar: false, mostrarPix: false };
@@ -77,9 +80,16 @@
       if (ev.descricao) card.append(el('p', ev.descricao, 'text-xs text-gray-400 mt-1 whitespace-pre-line'));
       card.append(el('p', s.texto, 'text-xs font-semibold mt-2 ' + s.cor));
       if (s.mostrarPix) {
-        card.append(el('p', 'Pague ' + moeda.format(Number(ev.valor)) + ' pelo Pix da FIKARJ (CNPJ ' + chavePixFormatada(d.pix_chave) + ') e envie o comprovante à federação. A FIKARJ confirma o pagamento aqui.', 'text-xs text-amber-100 mt-1'));
+        card.append(el('p', 'Pague ' + moeda.format(Number(ev.valor)) + ' pelo Pix da FIKARJ (CNPJ ' + chavePixFormatada(d.pix_chave) + ') e envie aqui a foto ou o PDF do comprovante. A FIKARJ confere e confirma a sua inscrição.', 'text-xs text-amber-100 mt-1'));
       }
       const msg = el('p', '', 'text-xs mt-1 min-h-[1rem]');
+      if (s.enviarComprovante) {
+        card.append(campoComprovante(s.reenviar ? 'Enviar outro comprovante' : 'Enviar comprovante', async arquivo => {
+          const r = await enviarComprovante({ cpf: atleta.cpf, nascimento: atleta.nasc, evento_id: ev.id }, arquivo);
+          if (r.ok) await carregarAtleta(atleta.sb, atleta.cpf, atleta.nasc);
+          return r;
+        }, msg));
+      }
       if (s.podeInscrever || s.podeCancelar) {
         const btn = el('button', s.podeInscrever ? 'Quero me inscrever' : 'Cancelar minha inscrição',
           s.podeInscrever ? 'mt-2 rounded-lg bg-sky-600 hover:bg-sky-700 px-3 py-2 text-xs font-bold text-white' : 'mt-2 rounded-lg border border-gray-600 px-3 py-2 text-xs text-gray-200 hover:bg-gray-800');
@@ -103,6 +113,65 @@
       return;
     }
     await carregarAtleta(atleta.sb, atleta.cpf, atleta.nasc);
+  }
+
+  // ---------- comprovante do Pix ----------
+  const ERROS_COMPROVANTE = {
+    formato_invalido: 'Envie uma foto (JPG ou PNG) ou um PDF.',
+    arquivo_invalido: 'Não foi possível ler o arquivo. Tire outra foto ou envie o PDF do banco.',
+    arquivo_muito_grande: 'Arquivo muito grande. O limite é 3 MB.',
+    muitas_tentativas: 'Muitas tentativas. Aguarde 15 minutos e tente de novo.',
+    nao_encontrado: 'Não foi possível confirmar seus dados. Saia e entre de novo.',
+    sem_inscricao: 'Faça a inscrição antes de enviar o comprovante.',
+    evento_sem_valor: 'Este evento é gratuito: não precisa de comprovante.',
+  };
+
+  function validarArquivoComprovante(arquivo) {
+    if (!arquivo) return 'Escolha a foto ou o PDF do comprovante.';
+    if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(arquivo.type)) return ERROS_COMPROVANTE.formato_invalido;
+    if (arquivo.size > 3 * 1024 * 1024) return ERROS_COMPROVANTE.arquivo_muito_grande;
+    return null;
+  }
+
+  async function enviarComprovante(dados, arquivo) {
+    const problema = validarArquivoComprovante(arquivo);
+    if (problema) return { ok: false, erro: problema };
+    try {
+      const b64 = await new Promise((ok, falha) => {
+        const r = new FileReader();
+        r.onload = () => ok(String(r.result).split(',')[1]);
+        r.onerror = falha;
+        r.readAsDataURL(arquivo);
+      });
+      const resp = await fetch(SUPABASE_URL + '/functions/v1/evento-comprovante', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + SUPABASE_KEY, 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...dados, mime: arquivo.type, arquivo_base64: b64 }),
+      });
+      const out = await resp.json().catch(() => ({}));
+      if (!resp.ok) return { ok: false, erro: ERROS_COMPROVANTE[out.error] || 'Não foi possível enviar agora. Tente de novo.' };
+      return { ok: true, inscricoes: out.inscricoes || 1 };
+    } catch (e) {
+      return { ok: false, erro: 'Erro ao enviar. Verifique a internet e tente de novo.' };
+    }
+  }
+
+  function campoComprovante(rotulo, aoEnviar, msg) {
+    const caixa = el('div', '', 'mt-2 flex flex-wrap items-center gap-2');
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = 'image/jpeg,image/png,image/webp,application/pdf';
+    input.className = 'text-xs text-gray-300 max-w-full';
+    input.setAttribute('aria-label', 'Comprovante do Pix');
+    const btn = el('button', rotulo, 'rounded-lg bg-amber-600 hover:bg-amber-500 px-3 py-2 text-xs font-bold text-black');
+    btn.type = 'button';
+    btn.addEventListener('click', async () => {
+      btn.disabled = true; msg.textContent = 'Enviando o comprovante…'; msg.className = 'text-xs mt-1 min-h-[1rem] text-sky-300 whitespace-pre-line';
+      const r = await aoEnviar(input.files[0]);
+      btn.disabled = false;
+      if (!r.ok) { msg.textContent = r.erro; msg.className = 'text-xs mt-1 min-h-[1rem] text-red-400 whitespace-pre-line'; }
+    });
+    caixa.append(input, btn);
+    return caixa;
   }
 
   // ---------- presidente ----------
@@ -143,7 +212,12 @@
       cx.disabled = vetado || (ja && ja.pago);
       cx.checked = !!ja;
       lin.append(cx, el('span', f.nome, 'flex-1'), el('span', f.graduacao || '', 'text-gray-400'));
-      if (ja) lin.append(el('span', ja.pago ? 'Pago' : 'Inscrito', ja.pago ? 'text-green-400 font-semibold' : 'text-sky-300 font-semibold'));
+      if (ja) {
+        const [rot, cor] = ja.pago ? ['Confirmado', 'text-green-400'] : Number(ev.valor) <= 0 ? ['Inscrito', 'text-sky-300']
+          : ja.recusado ? ['Comprovante recusado', 'text-red-400'] : ja.comprovante ? ['Comprovante enviado', 'text-amber-300'] : ['Falta comprovante', 'text-amber-300'];
+        lin.append(el('span', rot, cor + ' font-semibold'));
+        if (ja.recusado) lin.title = 'Motivo: ' + ja.recusado;
+      }
       else if (vetado) lin.append(el('span', 'Só faixas pretas', 'text-gray-500'));
       return lin;
     });
@@ -176,15 +250,36 @@
       desenharPresidente(sb, cpf, nasc, texto.trim());
     });
 
+    // Um Pix para vários filiados: o comprovante vale para os inscritos marcados que ainda não estão confirmados.
+    const pixBox = el('div', '', 'mt-3 rounded-lg border border-amber-700 bg-amber-950/40 p-3 text-left');
+    if (Number(ev.valor) > 0) {
+      const msgPix = el('p', '', 'text-xs mt-1 min-h-[1rem] whitespace-pre-line');
+      pixBox.append(
+        el('p', 'Comprovante do Pix', 'text-xs font-bold text-amber-100'),
+        el('p', 'Pague ' + moeda.format(Number(ev.valor)) + ' por filiado pelo Pix da FIKARJ (CNPJ ' + chavePixFormatada(d.pix_chave) + '). Deixe marcados os inscritos que esse Pix cobre e envie a foto ou o PDF. A FIKARJ confere e confirma.', 'text-xs text-amber-100 mt-1'),
+        campoComprovante('Enviar comprovante', async arquivo => {
+          const regs = [...tabela.querySelectorAll('input:checked')].map(c => Number(c.value)).filter(r => inscritos.has(r) && !inscritos.get(r).pago);
+          if (!regs.length) return { ok: false, erro: 'Marque os filiados já inscritos que esse Pix cobre. Se forem novos, toque em Salvar inscrições antes.' };
+          const r = await enviarComprovante({ cpf, nascimento: nasc, evento_id: ev.id, registros: regs }, arquivo);
+          if (r.ok) {
+            const { data: novo } = await sb.rpc('presidente_eventos', { p_cpf: cpf, p_nasc: nasc });
+            if (novo) presidente.dados = novo;
+            desenharPresidente(sb, cpf, nasc, 'Comprovante enviado para ' + r.inscricoes + ' inscrição(ões). A FIKARJ vai conferir.');
+          }
+          return r;
+        }, msgPix),
+        msgPix);
+    }
+
     const cab = el('div', '', 'text-left');
     cab.append(el('p', 'Inscrever filiados da ' + d.sigla + ' em cursos, seminários e encontros', 'text-sky-300 text-xs uppercase tracking-wider mb-2'), seletor,
       el('p', detalhes(ev) + ' · inscrições até ' + dataBR(ev.inscricoes_ate), 'text-xs text-gray-300 mt-2'));
     if (ev.descricao) cab.append(el('p', ev.descricao, 'text-xs text-gray-400 mt-1 whitespace-pre-line'));
     cab.append(el('p', 'Marque quem vai participar e toque em Salvar. Só aparecem filiados com anuidade em dia.' + (Number(ev.valor) > 0 ? ' O pagamento é pelo Pix da FIKARJ.' : ''), 'text-xs text-gray-400 mt-1'));
-    box.replaceChildren(cab, tabela, salvar, msg);
+    box.replaceChildren(cab, tabela, salvar, msg, ...(Number(ev.valor) > 0 ? [pixBox] : []));
   }
 
-  const api = { situacaoEvento, detalhes, dataBR, chavePixFormatada, carregarAtleta, limparAtleta, abrirPresidente };
+  const api = { situacaoEvento, detalhes, dataBR, chavePixFormatada, validarArquivoComprovante, carregarAtleta, limparAtleta, abrirPresidente };
   if (typeof window !== 'undefined') window.FikarjEventos = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

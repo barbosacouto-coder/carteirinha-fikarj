@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { lerFormularioEvento, resumoInscritos } from '../eventos-portal-admin.js';
+import { lerFormularioEvento, resumoInscritos, situacaoPagamento } from '../eventos-portal-admin.js';
 
 const require = createRequire(import.meta.url);
 const ev = require('../eventos-inscricoes.js');
@@ -18,19 +18,35 @@ test('formulário do admin: campos obrigatórios e limpeza', () => {
 });
 
 test('resumo de inscritos e pagamentos', () => {
-  assert.deepEqual(resumoInscritos([{ pago: true }, { pago: false }, { pago: true }], 50), { total: 3, pagos: 2, aPagar: 1, recebido: 100 });
-  assert.deepEqual(resumoInscritos([{ pago: false }], 0), { total: 1, pagos: 0, aPagar: 0, recebido: 0 });
+  assert.deepEqual(resumoInscritos([{ pago: true }, { pago: false, comprovante_path: 'x' }, { pago: true }, { pago: false, comprovante_path: 'y', comprovante_recusado: 'valor' }], 50),
+    { total: 4, pagos: 2, aguardando: 1, aPagar: 2, recebido: 100 });
+  assert.deepEqual(resumoInscritos([{ pago: false }], 0), { total: 1, pagos: 0, aguardando: 0, aPagar: 0, recebido: 0 });
+  assert.equal(situacaoPagamento({ pago: false, comprovante_path: 'x' }, 50), 'Aguardando sua confirmação');
+  assert.equal(situacaoPagamento({ pago: false, comprovante_path: 'x', comprovante_recusado: 'data errada' }, 50), 'Recusado: data errada');
+  assert.equal(situacaoPagamento({ pago: true }, 50), 'Confirmado');
+  assert.equal(situacaoPagamento({ pago: false }, 0), 'Gratuito');
 });
 
 test('o que o atleta vê em cada evento', () => {
   const base = { aberto: true, inscricoes_ate: '2027-02-01', valor: 50 };
   assert.equal(ev.situacaoEvento({ ...base, inscrito: false }).podeInscrever, true);
   const inscrito = ev.situacaoEvento({ ...base, inscrito: true, pago: false });
-  assert.deepEqual([inscrito.podeCancelar, inscrito.mostrarPix, inscrito.texto], [true, true, 'Inscrito · falta pagar']);
+  assert.deepEqual([inscrito.podeCancelar, inscrito.mostrarPix, inscrito.enviarComprovante], [true, true, true]);
+  const enviado = ev.situacaoEvento({ ...base, inscrito: true, pago: false, comprovante_enviado_em: '2026-12-26T10:00:00Z' });
+  assert.deepEqual([enviado.podeCancelar, enviado.reenviar, enviado.texto], [false, true, 'Comprovante enviado em 26/12/2026 · aguardando a confirmação da FIKARJ']);
+  const recusado = ev.situacaoEvento({ ...base, inscrito: true, pago: false, comprovante_enviado_em: '2026-12-26', comprovante_recusado: 'valor errado' });
+  assert.match(recusado.texto, /não aceitou o comprovante: valor errado/);
   assert.equal(ev.situacaoEvento({ ...base, inscrito: true, pago: true }).podeCancelar, false);
   assert.equal(ev.situacaoEvento({ ...base, valor: 0, inscrito: true }).mostrarPix, false);
   const vetado = ev.situacaoEvento({ ...base, inscrito: false, impedimento: 'A anuidade precisa estar em dia.' });
   assert.deepEqual([vetado.podeInscrever, vetado.texto], [false, 'A anuidade precisa estar em dia.']);
+});
+
+test('arquivo do comprovante', () => {
+  assert.equal(ev.validarArquivoComprovante(null), 'Escolha a foto ou o PDF do comprovante.');
+  assert.match(ev.validarArquivoComprovante({ type: 'text/plain', size: 10 }), /JPG ou PNG/);
+  assert.match(ev.validarArquivoComprovante({ type: 'application/pdf', size: 4 * 1024 * 1024 }), /3 MB/);
+  assert.equal(ev.validarArquivoComprovante({ type: 'image/jpeg', size: 200000 }), null);
 });
 
 test('textos de apoio', () => {
