@@ -55,3 +55,11 @@ test('textos de apoio', () => {
   assert.equal(ev.detalhes({ tipo: 'curso', data: '2027-03-10', horario: '9h', local: 'Quatis', valor: 0, publico: 'faixas_pretas', vagas_restantes: 5 }),
     'Curso · 10/03/2027 · 9h · Quatis · Gratuito · Só faixas pretas · 5 vaga(s)');
 });
+
+test('confirmação antes de excluir evento', async () => {
+  const { textoConfirmarExclusao } = await import('../eventos-portal-admin.js');
+  assert.match(textoConfirmarExclusao({ titulo: 'Curso' }, { total: 0 }), /Não dá para desfazer/);
+  const t = textoConfirmarExclusao({ titulo: 'Curso' }, { total: 3, pagos: 1 });
+  assert.match(t, /3 inscrito\(s\), 1 com pagamento confirmado/);
+  assert.match(t, /devolução/);
+});

@@ -37,6 +37,15 @@ export function lerFormularioEvento(campos, hoje = hojeSP()) {
   };
 }
 
+// Texto da confirmação antes de excluir um evento (testável).
+export function textoConfirmarExclusao(e, c = {}) {
+  const total = c.total || 0, pagos = c.pagos || 0;
+  if (!total) return `Excluir o evento "${e.titulo}"? Não dá para desfazer.`;
+  return `Excluir o evento "${e.titulo}"?\n\nEle tem ${total} inscrito(s)` + (pagos ? `, ${pagos} com pagamento confirmado` : '') +
+    '. As inscrições e os comprovantes desse evento também serão apagados, e não dá para desfazer.' +
+    (pagos ? ' Se alguém já pagou, combine a devolução antes.' : '');
+}
+
 export function resumoInscritos(inscricoes, valor) {
   const pagos = inscricoes.filter(i => i.pago).length;
   const aguardando = Number(valor) > 0 ? inscricoes.filter(i => !i.pago && i.comprovante_path && !i.comprovante_recusado).length : 0;
@@ -108,7 +117,7 @@ export function iniciarEventosPortal(sb) {
       botao('Ver inscritos', () => abrirInscritos(e.id), 'rounded-lg bg-sky-700 px-3 py-1 text-xs font-semibold text-white hover:bg-sky-600');
       botao('Editar', () => editar(e));
       botao(e.aberto ? 'Encerrar inscrições' : 'Reabrir inscrições', () => alternarAberto(e));
-      if (!c.total) botao('Excluir', () => excluir(e), 'rounded-lg border border-red-700 px-3 py-1 text-xs text-red-200 hover:bg-red-950');
+      botao('Excluir evento', () => excluir(e, c), 'rounded-lg border border-red-700 px-3 py-1 text-xs text-red-200 hover:bg-red-950');
       card.append(botoes);
       return card;
     }));
@@ -136,11 +145,23 @@ export function iniciarEventosPortal(sb) {
     await carregar();
   }
 
-  async function excluir(e) {
-    if (!confirm(`Excluir o evento "${e.titulo}"? Ele não tem inscritos.`)) return;
+  // Exclui o evento, as inscrições dele e os comprovantes guardados. Não dá para desfazer.
+  async function excluir(e, c) {
+    if (!confirm(textoConfirmarExclusao(e, c))) return;
+    status.textContent = 'Excluindo…';
+    const pasta = `eventos/${e.id}`;
+    const { data: arquivos } = await sb.storage.from('comprovantes').list(pasta, { limit: 1000 });
     const { error } = await sb.from('portal_eventos').delete().eq('id', e.id);
-    status.textContent = error ? 'Não foi possível excluir.' : 'Evento excluído.';
+    if (error) { status.textContent = 'Não foi possível excluir o evento.'; return; }
+    let aviso = '';
+    if (arquivos && arquivos.length) {
+      const { error: eArq } = await sb.storage.from('comprovantes').remove(arquivos.map(a => `${pasta}/${a.name}`));
+      if (eArq) aviso = ' Os comprovantes desse evento continuam guardados na pasta fechada.';
+    }
+    if (aberto === e.id) { aberto = null; detalhe.replaceChildren(); }
+    if (editando === e.id) limparFormulario();
     await carregar();
+    status.textContent = `Evento "${e.titulo}" excluído.` + aviso;
   }
 
   async function abrirInscritos(id) {
