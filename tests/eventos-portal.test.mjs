@@ -74,3 +74,14 @@ test('competição: peso, altura, modalidade e idade', async () => {
   assert.equal(idadeNaData('2015-03-10', '2027-03-10'), 12);
   assert.equal(idadeNaData(null, '2027-03-10'), null);
 });
+
+test('planilha de inscritos: aba geral e uma por associação', async () => {
+  const { montarAbasInscritos } = await import('../eventos-portal-admin.js');
+  const ev = { tipo: 'curso', valor: 0, data: '2027-03-10' };
+  const l = (nome, associacao) => ({ inscrito_por: 'atleta', criado_em: '2027-01-02', a: { nome, associacao, registro: 1 } });
+  const abas = montarAbasInscritos(ev, [l('Bia', 'MFT'), l('Ana', 'AFC'), l('Caio', 'MFT'), l('Davi', null), l('Eva', 'AB/CD')]);
+  assert.deepEqual(abas.map(a => a.nome), ['Geral', 'Sem associação', 'AB CD', 'AFC', 'MFT']);
+  assert.deepEqual(abas[0].linhas.map(x => x.Atleta), ['Davi', 'Eva', 'Ana', 'Bia', 'Caio']);
+  assert.deepEqual(abas.find(a => a.nome === 'MFT').linhas.map(x => x.Atleta), ['Bia', 'Caio']);
+  assert.deepEqual(montarAbasInscritos(ev, []).map(a => a.nome), ['Geral']);
+});

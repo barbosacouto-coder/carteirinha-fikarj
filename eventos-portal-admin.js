@@ -17,6 +17,45 @@ const dataBR = iso => (iso ? String(iso).slice(0, 10).split('-').reverse().join(
 const hojeSP = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 const INSCRITO_POR = { atleta: 'O próprio atleta', presidente: 'Presidente', admin: 'Federação' };
 
+// Uma linha da planilha de inscritos (testável).
+export function linhaPlanilhaInscrito(ev, l) {
+  const competicao = ev.tipo === 'competicao';
+  return {
+    'Registro': l.a.registro ?? '', 'Atleta': l.a.nome || '', 'Associação': l.a.associacao || '', 'Graduação': l.a.graduacao || '',
+    ...(competicao ? {
+      'Estilo': l.a.estilo || '', 'Sexo': l.a.sexo === 'M' ? 'Masculino' : l.a.sexo === 'F' ? 'Feminino' : '',
+      'Nascimento': dataBR(l.a.nascimento), 'Idade no dia': idadeNaData(l.a.nascimento, ev.data) ?? '',
+      'Modalidade': MODALIDADES[l.modalidade] || '', 'Peso (kg)': l.peso ?? '', 'Altura (cm)': l.altura ?? '',
+    } : {}),
+    'Inscrito por': INSCRITO_POR[l.inscrito_por] || l.inscrito_por, ...(Number(ev.valor) > 0 ? { 'Pagamento': situacaoPagamento(l, ev.valor) } : {}),
+    'Inscrito em': dataBR(l.criado_em),
+  };
+}
+
+// Abas da planilha: "Geral" com todos e uma aba por associação (testável).
+export function montarAbasInscritos(ev, linhas) {
+  const ordem = (x, y) => String(x.a.associacao || '').localeCompare(String(y.a.associacao || ''), 'pt-BR') || String(x.a.nome || '').localeCompare(String(y.a.nome || ''), 'pt-BR');
+  const todas = [...linhas].sort(ordem);
+  const abas = [{ nome: 'Geral', linhas: todas.map(l => linhaPlanilhaInscrito(ev, l)) }];
+  const usados = new Set(['geral']);
+  const grupos = new Map();
+  for (const l of todas) {
+    const sigla = String(l.a.associacao || '').trim() || 'Sem associação';
+    if (!grupos.has(sigla)) grupos.set(sigla, []);
+    grupos.get(sigla).push(l);
+  }
+  for (const [sigla, lista] of grupos) {
+    // Nome de aba no Excel: até 31 caracteres, sem : \ / ? * [ ] e sem repetir.
+    const base = sigla.replace(/[:\\/?*\[\]]/g, ' ').trim().slice(0, 31) || 'Associação';
+    let nome = base, n = 2;
+    while (usados.has(nome.toLowerCase())) nome = (base.slice(0, 27) + ' (' + n++ + ')');
+    usados.add(nome.toLowerCase());
+    abas.push({ nome, linhas: lista.map(l => linhaPlanilhaInscrito(ev, l)) });
+  }
+  if (!todas.length) abas[0].linhas = [{ 'Atleta': 'Ninguém inscrito' }];
+  return abas;
+}
+
 // Valida e normaliza o formulário (testável).
 export function lerFormularioEvento(campos, hoje = hojeSP()) {
   const texto = k => String(campos[k] ?? '').trim();
@@ -259,19 +298,11 @@ export function iniciarEventosPortal(sb) {
   function baixarExcel(ev, linhas) {
     try {
       const wb = XLSX.utils.book_new();
-      const competicao = ev.tipo === 'competicao';
-      const ws = XLSX.utils.json_to_sheet(linhas.map(l => ({
-        'Registro': l.a.registro ?? '', 'Atleta': l.a.nome || '', 'Associação': l.a.associacao || '', 'Graduação': l.a.graduacao || '',
-        ...(competicao ? {
-          'Estilo': l.a.estilo || '', 'Sexo': l.a.sexo === 'M' ? 'Masculino' : l.a.sexo === 'F' ? 'Feminino' : '',
-          'Nascimento': dataBR(l.a.nascimento), 'Idade no dia': idadeNaData(l.a.nascimento, ev.data) ?? '',
-          'Modalidade': MODALIDADES[l.modalidade] || '', 'Peso (kg)': l.peso ?? '', 'Altura (cm)': l.altura ?? '',
-        } : {}),
-        'Inscrito por': INSCRITO_POR[l.inscrito_por] || l.inscrito_por, ...(Number(ev.valor) > 0 ? { 'Pagamento': situacaoPagamento(l, ev.valor) } : {}),
-        'Inscrito em': dataBR(l.criado_em),
-      })));
-      ws['!autofilter'] = { ref: ws['!ref'] };
-      XLSX.utils.book_append_sheet(wb, ws, 'Inscritos');
+      for (const aba of montarAbasInscritos(ev, linhas)) {
+        const ws = XLSX.utils.json_to_sheet(aba.linhas);
+        ws['!autofilter'] = { ref: ws['!ref'] };
+        XLSX.utils.book_append_sheet(wb, ws, aba.nome);
+      }
       const nome = ev.titulo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '_').slice(0, 40);
       XLSX.writeFile(wb, `${hojeSP()}_inscritos_${nome}.xlsx`);
     } catch {
