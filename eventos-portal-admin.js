@@ -2,7 +2,16 @@
 // A Presidência cadastra o evento; atletas e presidentes se inscrevem no portal do atleta.
 // Aqui se vê quem se inscreveu, marca o pagamento, encerra as inscrições e baixa a lista.
 
-const TIPOS = { curso: 'Curso', seminario: 'Seminário', encontro: 'Encontro', outro: 'Outro' };
+const TIPOS = { curso: 'Curso', seminario: 'Seminário', encontro: 'Encontro', competicao: 'Competição', outro: 'Outro' };
+const MODALIDADES = { kata: 'Kata', kumite: 'Kumite', kata_kumite: 'Kata e Kumite' };
+
+// Idade completa na data do evento (categorias por idade).
+export function idadeNaData(nascimento, data) {
+  const [a, m, d] = String(nascimento || '').slice(0, 10).split('-').map(Number);
+  const [ea, em, ed] = String(data || '').slice(0, 10).split('-').map(Number);
+  if (!a || !ea) return null;
+  return ea - a - (em < m || (em === m && ed < d) ? 1 : 0);
+}
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataBR = iso => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');
 const hojeSP = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
@@ -169,7 +178,7 @@ export function iniciarEventosPortal(sb) {
     const ev = eventos.find(e => e.id === id);
     detalhe.replaceChildren(el('p', 'Consultando inscritos…', 'text-sm text-slate-300'));
     const { data, error } = await sb.from('portal_inscricoes')
-      .select('id,pago,inscrito_por,criado_em,comprovante_path,comprovante_enviado_em,comprovante_recusado,atletas(registro,nome,associacao,graduacao)')
+      .select('id,pago,inscrito_por,criado_em,comprovante_path,comprovante_enviado_em,comprovante_recusado,peso,altura,modalidade,atletas(registro,nome,associacao,graduacao,estilo,sexo,nascimento)')
       .eq('evento_id', id).order('criado_em');
     if (error) { detalhe.replaceChildren(el('p', 'Não foi possível consultar os inscritos.', 'text-sm text-red-300')); return; }
     const linhas = (data || []).map(i => ({ ...i, a: i.atletas || {} }))
@@ -184,11 +193,14 @@ export function iniciarEventosPortal(sb) {
     const resumo = el('p', `${r.total} inscrito(s)` + (Number(ev.valor) > 0 ? ` · ${r.pagos} confirmado(s) · ${r.aguardando} esperando sua confirmação · ${r.aPagar} sem pagamento confirmado · recebido ${moeda.format(r.recebido)}` : ''), 'text-sm text-slate-300');
     const tabela = el('table', '', 'w-full min-w-[40rem] text-left text-sm');
     const cab = el('tr', '', 'text-slate-400');
-    for (const t of ['Atleta', 'Associação', 'Graduação', 'Inscrito por', ...(Number(ev.valor) > 0 ? ['Comprovante', 'Confirmado'] : []), '']) { const th = el('th', t, 'p-2'); th.scope = 'col'; cab.append(th); }
+    const competicao = ev.tipo === 'competicao';
+    for (const t of ['Atleta', 'Associação', 'Graduação', ...(competicao ? ['Modalidade', 'Peso', 'Altura'] : []), 'Inscrito por', ...(Number(ev.valor) > 0 ? ['Comprovante', 'Confirmado'] : []), '']) { const th = el('th', t, 'p-2'); th.scope = 'col'; cab.append(th); }
     const corpo = el('tbody', '', 'divide-y divide-slate-800');
     for (const l of linhas) {
       const tr = el('tr');
-      tr.append(el('td', l.a.nome || '', 'p-2'), el('td', l.a.associacao || '', 'p-2'), el('td', l.a.graduacao || '', 'p-2'), el('td', INSCRITO_POR[l.inscrito_por] || l.inscrito_por, 'p-2'));
+      tr.append(el('td', l.a.nome || '', 'p-2'), el('td', l.a.associacao || '', 'p-2'), el('td', l.a.graduacao || '', 'p-2'));
+      if (competicao) tr.append(el('td', MODALIDADES[l.modalidade] || '—', 'p-2'), el('td', l.peso != null ? l.peso + ' kg' : '—', 'p-2'), el('td', l.altura != null ? l.altura + ' cm' : '—', 'p-2'));
+      tr.append(el('td', INSCRITO_POR[l.inscrito_por] || l.inscrito_por, 'p-2'));
       if (Number(ev.valor) > 0) {
         const tdC = el('td', '', 'p-2 text-xs');
         tdC.append(el('span', situacaoPagamento(l, ev.valor), l.pago ? 'block text-emerald-300' : l.comprovante_recusado ? 'block text-red-300' : l.comprovante_path ? 'block text-amber-300' : 'block text-slate-400'));
@@ -247,8 +259,14 @@ export function iniciarEventosPortal(sb) {
   function baixarExcel(ev, linhas) {
     try {
       const wb = XLSX.utils.book_new();
+      const competicao = ev.tipo === 'competicao';
       const ws = XLSX.utils.json_to_sheet(linhas.map(l => ({
         'Registro': l.a.registro ?? '', 'Atleta': l.a.nome || '', 'Associação': l.a.associacao || '', 'Graduação': l.a.graduacao || '',
+        ...(competicao ? {
+          'Estilo': l.a.estilo || '', 'Sexo': l.a.sexo === 'M' ? 'Masculino' : l.a.sexo === 'F' ? 'Feminino' : '',
+          'Nascimento': dataBR(l.a.nascimento), 'Idade no dia': idadeNaData(l.a.nascimento, ev.data) ?? '',
+          'Modalidade': MODALIDADES[l.modalidade] || '', 'Peso (kg)': l.peso ?? '', 'Altura (cm)': l.altura ?? '',
+        } : {}),
         'Inscrito por': INSCRITO_POR[l.inscrito_por] || l.inscrito_por, ...(Number(ev.valor) > 0 ? { 'Pagamento': situacaoPagamento(l, ev.valor) } : {}),
         'Inscrito em': dataBR(l.criado_em),
       })));

@@ -3,7 +3,18 @@
 // O banco confere CPF + nascimento em cada chamada (funções portal_eventos_atleta,
 // portal_evento_inscrever, presidente_eventos e presidente_evento_inscrever).
 (function () {
-  const TIPOS = { curso: 'Curso', seminario: 'Seminário', encontro: 'Encontro', outro: 'Evento' };
+  const TIPOS = { curso: 'Curso', seminario: 'Seminário', encontro: 'Encontro', competicao: 'Competição', outro: 'Evento' };
+  const MODALIDADES = { kata: 'Kata', kumite: 'Kumite', kata_kumite: 'Kata e Kumite' };
+
+  // Confere peso, altura e modalidade antes de enviar (o banco confere de novo).
+  function validarDadosCompeticao(peso, altura, modalidade) {
+    const p = Number(String(peso ?? '').replace(',', '.'));
+    const a = Number(String(altura ?? '').replace(',', '.'));
+    if (!MODALIDADES[modalidade]) return { erro: 'Escolha Kata, Kumite ou os dois.' };
+    if (!Number.isFinite(p) || p < 10 || p > 200) return { erro: 'Informe o peso em quilos (entre 10 e 200).' };
+    if (!Number.isFinite(a) || a < 80 || a > 230) return { erro: 'Informe a altura em centímetros (entre 80 e 230).' };
+    return { peso: Math.round(p * 10) / 10, altura: Math.round(a), modalidade };
+  }
   const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
   function dataBR(iso) {
@@ -83,6 +94,14 @@
         card.append(el('p', 'Pague ' + moeda.format(Number(ev.valor)) + ' pelo Pix da FIKARJ (CNPJ ' + chavePixFormatada(d.pix_chave) + ') e envie aqui a foto ou o PDF do comprovante. A FIKARJ confere e confirma a sua inscrição.', 'text-xs text-amber-100 mt-1'));
       }
       const msg = el('p', '', 'text-xs mt-1 min-h-[1rem]');
+      const competicao = ev.tipo === 'competicao';
+      if (competicao && ev.inscrito) card.append(el('p', 'Seus dados: ' + (MODALIDADES[ev.modalidade] || '—') + ' · ' + (ev.peso ?? '—') + ' kg · ' + (ev.altura ?? '—') + ' cm', 'text-xs text-gray-200 mt-1'));
+      let formComp = null;
+      if (competicao && (s.podeInscrever || (ev.inscrito && ev.aberto && !ev.pago))) {
+        formComp = formularioCompeticao(ev);
+        if (ev.inscrito) formComp.classList.add('hidden');
+        card.append(formComp);
+      }
       if (s.enviarComprovante) {
         card.append(campoComprovante(s.reenviar ? 'Enviar outro comprovante' : 'Enviar comprovante', async arquivo => {
           const r = await enviarComprovante({ cpf: atleta.cpf, nascimento: atleta.nasc, evento_id: ev.id }, arquivo);
@@ -90,11 +109,29 @@
           return r;
         }, msg));
       }
-      if (s.podeInscrever || s.podeCancelar) {
-        const btn = el('button', s.podeInscrever ? 'Quero me inscrever' : 'Cancelar minha inscrição',
-          s.podeInscrever ? 'mt-2 rounded-lg bg-sky-600 hover:bg-sky-700 px-3 py-2 text-xs font-bold text-white' : 'mt-2 rounded-lg border border-gray-600 px-3 py-2 text-xs text-gray-200 hover:bg-gray-800');
+      if (formComp) {
+        const btnComp = el('button', ev.inscrito ? 'Salvar meus dados' : 'Quero me inscrever', 'mt-2 mr-2 rounded-lg bg-sky-600 hover:bg-sky-700 px-3 py-2 text-xs font-bold text-white');
+        btnComp.type = 'button';
+        if (ev.inscrito) {
+          btnComp.classList.add('hidden');
+          const editar = el('button', 'Corrigir peso, altura ou modalidade', 'mt-2 mr-2 rounded-lg border border-sky-700 px-3 py-2 text-xs text-sky-200 hover:bg-gray-800');
+          editar.type = 'button';
+          editar.addEventListener('click', () => { formComp.classList.remove('hidden'); btnComp.classList.remove('hidden'); editar.classList.add('hidden'); });
+          card.append(editar);
+        }
+        btnComp.addEventListener('click', () => {
+          const d2 = validarDadosCompeticao(formComp.querySelector('[name=peso]').value, formComp.querySelector('[name=altura]').value, formComp.querySelector('[name=modalidade]').value);
+          if (d2.erro) { msg.textContent = d2.erro; msg.className = 'text-xs mt-1 min-h-[1rem] text-red-400'; return; }
+          inscreverAtleta(ev, true, btnComp, msg, d2);
+        });
+        card.append(btnComp);
+      }
+      if ((s.podeInscrever && !competicao) || s.podeCancelar) {
+        const inscrever = s.podeInscrever && !competicao;
+        const btn = el('button', inscrever ? 'Quero me inscrever' : 'Cancelar minha inscrição',
+          inscrever ? 'mt-2 rounded-lg bg-sky-600 hover:bg-sky-700 px-3 py-2 text-xs font-bold text-white' : 'mt-2 rounded-lg border border-gray-600 px-3 py-2 text-xs text-gray-200 hover:bg-gray-800');
         btn.type = 'button';
-        btn.addEventListener('click', () => inscreverAtleta(ev, s.podeInscrever, btn, msg));
+        btn.addEventListener('click', () => inscreverAtleta(ev, inscrever, btn, msg));
         card.append(btn);
       }
       card.append(msg);
@@ -102,10 +139,24 @@
     }));
   }
 
-  async function inscreverAtleta(ev, inscrever, btn, msg) {
+  function formularioCompeticao(ev) {
+    const f = el('div', '', 'mt-2 grid grid-cols-3 gap-2');
+    const campo = (rotulo, entrada) => { const l = el('label', '', 'text-[11px] text-gray-300'); l.append(el('span', rotulo, 'block mb-1'), entrada); return l; };
+    const classe = 'w-full rounded-lg bg-gray-950 border border-gray-700 p-2 text-xs text-white';
+    const mod = el('select', '', classe); mod.name = 'modalidade';
+    mod.append(new Option('Escolha', ''), ...Object.entries(MODALIDADES).map(([v, t]) => new Option(t, v, false, ev.modalidade === v)));
+    const peso = el('input', '', classe); peso.name = 'peso'; peso.inputMode = 'decimal'; peso.placeholder = 'ex.: 42,5'; peso.value = ev.peso ?? '';
+    const alt = el('input', '', classe); alt.name = 'altura'; alt.inputMode = 'numeric'; alt.placeholder = 'ex.: 150'; alt.value = ev.altura ?? '';
+    f.append(campo('Modalidade', mod), campo('Peso (kg)', peso), campo('Altura (cm)', alt));
+    return f;
+  }
+
+  async function inscreverAtleta(ev, inscrever, btn, msg, dados) {
     if (!inscrever && !confirm('Cancelar sua inscrição em "' + ev.titulo + '"?')) return;
-    btn.disabled = true; msg.textContent = inscrever ? 'Inscrevendo…' : 'Cancelando…'; msg.className = 'text-xs mt-1 min-h-[1rem] text-sky-300';
-    const { data, error } = await atleta.sb.rpc('portal_evento_inscrever', { p_cpf: atleta.cpf, p_nasc: atleta.nasc, p_evento: ev.id, p_inscrever: inscrever });
+    btn.disabled = true; msg.textContent = inscrever ? 'Salvando…' : 'Cancelando…'; msg.className = 'text-xs mt-1 min-h-[1rem] text-sky-300';
+    const args = { p_cpf: atleta.cpf, p_nasc: atleta.nasc, p_evento: ev.id, p_inscrever: inscrever };
+    if (dados) Object.assign(args, { p_peso: dados.peso, p_altura: dados.altura, p_modalidade: dados.modalidade });
+    const { data, error } = await atleta.sb.rpc('portal_evento_inscrever', args);
     btn.disabled = false;
     if (error || !data || !data.ok) {
       msg.textContent = (data && data.erro) || (error && /muitas_tentativas/.test(error.message) ? 'Muitas tentativas. Aguarde 15 minutos.' : 'Não foi possível concluir agora. Tente de novo.');
@@ -202,16 +253,29 @@
     for (const e of d.eventos) seletor.append(new Option(e.titulo + ' · ' + dataBR(e.data), String(e.id), false, e.id === ev.id));
     seletor.addEventListener('change', () => { presidente.evento = Number(seletor.value); desenharPresidente(sb, cpf, nasc); });
 
-    const tabela = el('div', '', 'max-h-80 overflow-auto rounded-lg border border-gray-800 mt-2');
+    const competicao = ev.tipo === 'competicao';
+    const tabela = el('div', '', 'max-h-96 overflow-auto rounded-lg border border-gray-800 mt-2');
     const linhas = d.filiados.map(f => {
       const ja = inscritos.get(f.registro);
-      const lin = el('label', '', 'flex items-center gap-2 border-b border-gray-800 p-2 text-xs text-gray-200');
+      const lin = el('label', '', 'flex flex-wrap items-center gap-2 border-b border-gray-800 p-2 text-xs text-gray-200');
+      lin.dataset.registro = String(f.registro);
       const cx = document.createElement('input');
       cx.type = 'checkbox'; cx.value = String(f.registro);
       const vetado = ev.publico === 'faixas_pretas' && !f.preta;
       cx.disabled = vetado || (ja && ja.pago);
       cx.checked = !!ja;
       lin.append(cx, el('span', f.nome, 'flex-1'), el('span', f.graduacao || '', 'text-gray-400'));
+      if (competicao && !vetado) {
+        const dados = el('span', '', 'flex w-full gap-2 pl-6');
+        const cl = 'rounded bg-gray-950 border border-gray-700 p-1 text-xs text-white';
+        const mod = el('select', '', cl); mod.name = 'modalidade'; mod.setAttribute('aria-label', 'Modalidade de ' + f.nome);
+        mod.append(new Option('Modalidade', ''), ...Object.entries(MODALIDADES).map(([v, t]) => new Option(t, v, false, ja && ja.modalidade === v)));
+        const peso = el('input', '', cl + ' w-20'); peso.name = 'peso'; peso.inputMode = 'decimal'; peso.placeholder = 'kg'; peso.value = ja?.peso ?? ''; peso.setAttribute('aria-label', 'Peso de ' + f.nome);
+        const alt = el('input', '', cl + ' w-20'); alt.name = 'altura'; alt.inputMode = 'numeric'; alt.placeholder = 'cm'; alt.value = ja?.altura ?? ''; alt.setAttribute('aria-label', 'Altura de ' + f.nome);
+        if (ja && ja.pago) { mod.disabled = peso.disabled = alt.disabled = true; }
+        dados.append(mod, peso, alt);
+        lin.append(dados);
+      }
       if (ja) {
         const [rot, cor] = ja.pago ? ['Confirmado', 'text-green-400'] : Number(ev.valor) <= 0 ? ['Inscrito', 'text-sky-300']
           : ja.recusado ? ['Comprovante recusado', 'text-red-400'] : ja.comprovante ? ['Comprovante enviado', 'text-amber-300'] : ['Falta comprovante', 'text-amber-300'];
@@ -227,14 +291,37 @@
     const salvar = el('button', 'Salvar inscrições', 'mt-2 rounded-lg bg-sky-600 hover:bg-sky-700 px-3 py-2 text-xs font-bold text-white');
     salvar.type = 'button';
     salvar.addEventListener('click', async () => {
-      const marcados = new Set([...tabela.querySelectorAll('input:checked')].map(c => Number(c.value)));
-      const novos = [...marcados].filter(r => !inscritos.has(r));
+      const marcados = new Set([...tabela.querySelectorAll('input[type=checkbox]:checked')].map(c => Number(c.value)));
+      let novos = [...marcados].filter(r => !inscritos.has(r));
       const sair = [...inscritos.keys()].filter(r => !marcados.has(r) && !inscritos.get(r).pago);
-      if (!novos.length && !sair.length) { msg.textContent = 'Nada mudou.'; return; }
+      let itens = [];
+      if (competicao) {
+        const problemas = [];
+        for (const r of marcados) {
+          const ja = inscritos.get(r);
+          if (ja && ja.pago) continue;
+          const lin = tabela.querySelector(`[data-registro="${r}"]`);
+          const v = validarDadosCompeticao(lin.querySelector('[name=peso]').value, lin.querySelector('[name=altura]').value, lin.querySelector('[name=modalidade]').value);
+          const nome = d.filiados.find(f => f.registro === r)?.nome || ('Registro ' + r);
+          if (v.erro) { problemas.push(nome + ': ' + v.erro); continue; }
+          if (!ja || Number(ja.peso) !== v.peso || Number(ja.altura) !== v.altura || ja.modalidade !== v.modalidade) itens.push({ registro: r, ...v });
+        }
+        if (problemas.length) { msg.textContent = 'Confira antes de salvar:\n' + problemas.join('\n'); msg.className = 'text-xs mt-2 min-h-[1rem] text-red-400 whitespace-pre-line'; return; }
+        novos = [];
+      }
+      if (!novos.length && !sair.length && !itens.length) { msg.textContent = 'Nada mudou.'; return; }
       if (sair.length && !confirm('Cancelar a inscrição de ' + sair.length + ' filiado(s)?')) return;
       salvar.disabled = true; msg.textContent = 'Salvando…'; msg.className = 'text-xs mt-2 min-h-[1rem] text-sky-300 whitespace-pre-line';
       const recusados = [];
       let feitos = 0, falhou = false;
+      if (itens.length) {
+        const { data, error } = await sb.rpc('presidente_competicao_inscrever', { p_cpf: cpf, p_nasc: nasc, p_evento: ev.id, p_itens: itens });
+        if (error || !data || !data.ok) { falhou = true; recusados.push((data && data.erro) || 'Não foi possível salvar agora.'); }
+        else {
+          feitos += data.feitos;
+          for (const r of data.recusados || []) recusados.push((r.nome || ('Registro ' + r.registro)) + ': ' + r.motivo);
+        }
+      }
       for (const [lista, inscrever] of [[novos, true], [sair, false]]) {
         if (!lista.length) continue;
         const { data, error } = await sb.rpc('presidente_evento_inscrever', { p_cpf: cpf, p_nasc: nasc, p_evento: ev.id, p_registros: lista, p_inscrever: inscrever });
@@ -258,7 +345,7 @@
         el('p', 'Comprovante do Pix', 'text-xs font-bold text-amber-100'),
         el('p', 'Pague ' + moeda.format(Number(ev.valor)) + ' por filiado pelo Pix da FIKARJ (CNPJ ' + chavePixFormatada(d.pix_chave) + '). Deixe marcados os inscritos que esse Pix cobre e envie a foto ou o PDF. A FIKARJ confere e confirma.', 'text-xs text-amber-100 mt-1'),
         campoComprovante('Enviar comprovante', async arquivo => {
-          const regs = [...tabela.querySelectorAll('input:checked')].map(c => Number(c.value)).filter(r => inscritos.has(r) && !inscritos.get(r).pago);
+          const regs = [...tabela.querySelectorAll('input[type=checkbox]:checked')].map(c => Number(c.value)).filter(r => inscritos.has(r) && !inscritos.get(r).pago);
           if (!regs.length) return { ok: false, erro: 'Marque os filiados já inscritos que esse Pix cobre. Se forem novos, toque em Salvar inscrições antes.' };
           const r = await enviarComprovante({ cpf, nascimento: nasc, evento_id: ev.id, registros: regs }, arquivo);
           if (r.ok) {
@@ -275,11 +362,11 @@
     cab.append(el('p', 'Inscrever filiados da ' + d.sigla + ' em cursos, seminários e encontros', 'text-sky-300 text-xs uppercase tracking-wider mb-2'), seletor,
       el('p', detalhes(ev) + ' · inscrições até ' + dataBR(ev.inscricoes_ate), 'text-xs text-gray-300 mt-2'));
     if (ev.descricao) cab.append(el('p', ev.descricao, 'text-xs text-gray-400 mt-1 whitespace-pre-line'));
-    cab.append(el('p', 'Marque quem vai participar e toque em Salvar. Só aparecem filiados com anuidade em dia.' + (Number(ev.valor) > 0 ? ' O pagamento é pelo Pix da FIKARJ.' : ''), 'text-xs text-gray-400 mt-1'));
+    cab.append(el('p', 'Marque quem vai participar' + (competicao ? ', preencha modalidade, peso em quilos e altura em centímetros de cada um' : '') + ' e toque em Salvar. Só aparecem filiados com anuidade em dia.' + (Number(ev.valor) > 0 ? ' O pagamento é pelo Pix da FIKARJ.' : ''), 'text-xs text-gray-400 mt-1'));
     box.replaceChildren(cab, tabela, salvar, msg, ...(Number(ev.valor) > 0 ? [pixBox] : []));
   }
 
-  const api = { situacaoEvento, detalhes, dataBR, chavePixFormatada, validarArquivoComprovante, carregarAtleta, limparAtleta, abrirPresidente };
+  const api = { situacaoEvento, detalhes, dataBR, chavePixFormatada, validarArquivoComprovante, validarDadosCompeticao, carregarAtleta, limparAtleta, abrirPresidente };
   if (typeof window !== 'undefined') window.FikarjEventos = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

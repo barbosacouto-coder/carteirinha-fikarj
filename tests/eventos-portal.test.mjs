@@ -63,3 +63,14 @@ test('confirmação antes de excluir evento', async () => {
   assert.match(t, /3 inscrito\(s\), 1 com pagamento confirmado/);
   assert.match(t, /devolução/);
 });
+
+test('competição: peso, altura, modalidade e idade', async () => {
+  const { idadeNaData } = await import('../eventos-portal-admin.js');
+  assert.deepEqual(ev.validarDadosCompeticao('42,55', '150', 'kata'), { peso: 42.6, altura: 150, modalidade: 'kata' });
+  assert.match(ev.validarDadosCompeticao('42', '150', '').erro, /Kata, Kumite/);
+  assert.match(ev.validarDadosCompeticao('5', '150', 'kumite').erro, /peso/);
+  assert.match(ev.validarDadosCompeticao('60', '300', 'kata_kumite').erro, /altura/);
+  assert.equal(idadeNaData('2015-03-10', '2027-03-09'), 11);
+  assert.equal(idadeNaData('2015-03-10', '2027-03-10'), 12);
+  assert.equal(idadeNaData(null, '2027-03-10'), null);
+});
