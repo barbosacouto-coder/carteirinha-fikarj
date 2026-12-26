@@ -1,0 +1,227 @@
+// Admin: cursos, seminários e encontros com inscrição pelo portal.
+// A Presidência cadastra o evento; atletas e presidentes se inscrevem no portal do atleta.
+// Aqui se vê quem se inscreveu, marca o pagamento, encerra as inscrições e baixa a lista.
+
+const TIPOS = { curso: 'Curso', seminario: 'Seminário', encontro: 'Encontro', outro: 'Outro' };
+const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const dataBR = iso => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');
+const hojeSP = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+const INSCRITO_POR = { atleta: 'O próprio atleta', presidente: 'Presidente', admin: 'Federação' };
+
+// Valida e normaliza o formulário (testável).
+export function lerFormularioEvento(campos, hoje = hojeSP()) {
+  const texto = k => String(campos[k] ?? '').trim();
+  const titulo = texto('titulo');
+  if (titulo.length < 3) return { erro: 'Escreva o nome do evento.' };
+  const data = texto('data');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return { erro: 'Informe a data do evento.' };
+  const ate = texto('inscricoes_ate') || null;
+  if (ate && ate > data) return { erro: 'O fim das inscrições não pode ser depois do evento.' };
+  const valor = texto('valor') ? Number(texto('valor').replace(',', '.')) : 0;
+  if (!Number.isFinite(valor) || valor < 0) return { erro: 'Valor inválido.' };
+  const vagas = texto('vagas') ? Number(texto('vagas')) : null;
+  if (vagas !== null && (!Number.isInteger(vagas) || vagas < 1)) return { erro: 'Vagas deve ser um número inteiro, ou fique em branco.' };
+  const tipo = TIPOS[texto('tipo')] ? texto('tipo') : 'curso';
+  return {
+    evento: {
+      titulo, tipo, data,
+      horario: texto('horario') || null,
+      local: texto('local') || null,
+      descricao: texto('descricao') || null,
+      valor: Math.round(valor * 100) / 100,
+      inscricoes_ate: ate,
+      vagas,
+      publico: texto('publico') === 'faixas_pretas' ? 'faixas_pretas' : 'todos',
+    },
+    aviso: data < hoje ? 'A data do evento já passou: ele não aparece para os atletas.' : '',
+  };
+}
+
+export function resumoInscritos(inscricoes, valor) {
+  const pagos = inscricoes.filter(i => i.pago).length;
+  return { total: inscricoes.length, pagos, aPagar: Number(valor) > 0 ? inscricoes.length - pagos : 0, recebido: pagos * (Number(valor) || 0) };
+}
+
+function el(tag, texto = '', classe = '') {
+  const e = document.createElement(tag);
+  if (texto !== '') e.textContent = texto;
+  if (classe) e.className = classe;
+  return e;
+}
+
+export function iniciarEventosPortal(sb) {
+  const painel = document.getElementById('presidencia-eventos-portal');
+  if (!painel || painel.dataset.iniciado) return;
+  painel.dataset.iniciado = '1';
+  const q = n => painel.querySelector(`[data-evp="${n}"]`);
+  const form = q('form'), status = q('status'), lista = q('lista'), detalhe = q('detalhe');
+  let eventos = [], contagem = new Map(), editando = null, aberto = null, carregado = false;
+
+  async function carregar() {
+    status.textContent = 'Consultando eventos…';
+    const [ev, ins] = await Promise.all([
+      sb.from('portal_eventos').select('*').order('data', { ascending: false }).order('id', { ascending: false }),
+      sb.from('portal_inscricoes').select('evento_id,pago'),
+    ]);
+    if (ev.error || ins.error) { status.textContent = 'Não foi possível consultar os eventos. Tente de novo.'; return; }
+    eventos = ev.data || [];
+    contagem = new Map();
+    for (const i of ins.data || []) {
+      const c = contagem.get(i.evento_id) || { total: 0, pagos: 0 };
+      c.total++; if (i.pago) c.pagos++;
+      contagem.set(i.evento_id, c);
+    }
+    carregado = true;
+    status.textContent = eventos.length ? '' : 'Nenhum evento cadastrado ainda.';
+    desenharLista();
+    if (aberto && eventos.some(e => e.id === aberto)) await abrirInscritos(aberto); else { aberto = null; detalhe.replaceChildren(); }
+  }
+
+  function desenharLista() {
+    const hoje = hojeSP();
+    lista.replaceChildren(...eventos.map(e => {
+      const c = contagem.get(e.id) || { total: 0, pagos: 0 };
+      const prazo = e.inscricoes_ate || e.data;
+      const situacao = e.data < hoje ? 'Já aconteceu' : !e.aberto ? 'Inscrições encerradas' : prazo < hoje ? 'Prazo terminou' : 'Inscrições abertas';
+      const card = el('div', '', 'rounded-xl border border-slate-700 bg-slate-800 p-3');
+      card.append(
+        el('p', e.titulo, 'font-semibold'),
+        el('p', [TIPOS[e.tipo], dataBR(e.data) + (e.horario ? ' · ' + e.horario : ''), e.local, Number(e.valor) > 0 ? moeda.format(Number(e.valor)) : 'Gratuito',
+          e.publico === 'faixas_pretas' ? 'Só faixas pretas' : null, e.vagas ? e.vagas + ' vagas' : null].filter(Boolean).join(' · '), 'text-xs text-slate-300'),
+        el('p', `${situacao} · inscrições até ${dataBR(prazo)} · ${c.total} inscrito(s)` + (Number(e.valor) > 0 ? ` · ${c.pagos} pago(s)` : ''), 'text-xs text-sky-200 mt-1'));
+      const botoes = el('div', '', 'mt-2 flex flex-wrap gap-2');
+      const botao = (rotulo, acao, classe) => {
+        const b = el('button', rotulo, classe || 'rounded-lg border border-slate-600 px-3 py-1 text-xs text-slate-100 hover:bg-slate-700');
+        b.type = 'button'; b.addEventListener('click', acao); botoes.append(b);
+      };
+      botao('Ver inscritos', () => abrirInscritos(e.id), 'rounded-lg bg-sky-700 px-3 py-1 text-xs font-semibold text-white hover:bg-sky-600');
+      botao('Editar', () => editar(e));
+      botao(e.aberto ? 'Encerrar inscrições' : 'Reabrir inscrições', () => alternarAberto(e));
+      if (!c.total) botao('Excluir', () => excluir(e), 'rounded-lg border border-red-700 px-3 py-1 text-xs text-red-200 hover:bg-red-950');
+      card.append(botoes);
+      return card;
+    }));
+  }
+
+  function editar(e) {
+    editando = e.id;
+    for (const k of ['titulo', 'tipo', 'data', 'horario', 'local', 'valor', 'inscricoes_ate', 'vagas', 'publico', 'descricao']) {
+      if (form.elements[k]) form.elements[k].value = e[k] ?? '';
+    }
+    q('salvar').textContent = 'Salvar alterações';
+    q('cancelarEdicao').classList.remove('hidden');
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function limparFormulario() {
+    editando = null; form.reset();
+    q('salvar').textContent = 'Cadastrar evento';
+    q('cancelarEdicao').classList.add('hidden');
+  }
+
+  async function alternarAberto(e) {
+    const { error } = await sb.from('portal_eventos').update({ aberto: !e.aberto }).eq('id', e.id);
+    status.textContent = error ? 'Não foi possível mudar as inscrições.' : (e.aberto ? 'Inscrições encerradas.' : 'Inscrições reabertas.');
+    await carregar();
+  }
+
+  async function excluir(e) {
+    if (!confirm(`Excluir o evento "${e.titulo}"? Ele não tem inscritos.`)) return;
+    const { error } = await sb.from('portal_eventos').delete().eq('id', e.id);
+    status.textContent = error ? 'Não foi possível excluir.' : 'Evento excluído.';
+    await carregar();
+  }
+
+  async function abrirInscritos(id) {
+    aberto = id;
+    const ev = eventos.find(e => e.id === id);
+    detalhe.replaceChildren(el('p', 'Consultando inscritos…', 'text-sm text-slate-300'));
+    const { data, error } = await sb.from('portal_inscricoes')
+      .select('id,pago,inscrito_por,criado_em,atletas(registro,nome,associacao,graduacao)')
+      .eq('evento_id', id).order('criado_em');
+    if (error) { detalhe.replaceChildren(el('p', 'Não foi possível consultar os inscritos.', 'text-sm text-red-300')); return; }
+    const linhas = (data || []).map(i => ({ ...i, a: i.atletas || {} }))
+      .sort((x, y) => String(x.a.associacao).localeCompare(String(y.a.associacao), 'pt-BR') || String(x.a.nome).localeCompare(String(y.a.nome), 'pt-BR'));
+    const r = resumoInscritos(linhas, ev.valor);
+    const topo = el('div', '', 'flex flex-wrap items-center justify-between gap-2');
+    topo.append(el('h3', `Inscritos · ${ev.titulo}`, 'font-semibold'));
+    const excel = el('button', 'Baixar lista (Excel)', 'rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-600 disabled:opacity-50');
+    excel.type = 'button'; excel.disabled = !linhas.length;
+    excel.addEventListener('click', () => baixarExcel(ev, linhas));
+    topo.append(excel);
+    const resumo = el('p', `${r.total} inscrito(s)` + (Number(ev.valor) > 0 ? ` · ${r.pagos} pago(s) · ${r.aPagar} falta(m) pagar · recebido ${moeda.format(r.recebido)}` : ''), 'text-sm text-slate-300');
+    const tabela = el('table', '', 'w-full min-w-[40rem] text-left text-sm');
+    const cab = el('tr', '', 'text-slate-400');
+    for (const t of ['Atleta', 'Associação', 'Graduação', 'Inscrito por', ...(Number(ev.valor) > 0 ? ['Pago'] : []), '']) { const th = el('th', t, 'p-2'); th.scope = 'col'; cab.append(th); }
+    const corpo = el('tbody', '', 'divide-y divide-slate-800');
+    for (const l of linhas) {
+      const tr = el('tr');
+      tr.append(el('td', l.a.nome || '', 'p-2'), el('td', l.a.associacao || '', 'p-2'), el('td', l.a.graduacao || '', 'p-2'), el('td', INSCRITO_POR[l.inscrito_por] || l.inscrito_por, 'p-2'));
+      if (Number(ev.valor) > 0) {
+        const td = el('td', '', 'p-2'); const cx = document.createElement('input');
+        cx.type = 'checkbox'; cx.checked = !!l.pago; cx.setAttribute('aria-label', `Pagamento de ${l.a.nome}`);
+        cx.addEventListener('change', async () => {
+          cx.disabled = true;
+          const { error: e2 } = await sb.from('portal_inscricoes').update({ pago: cx.checked }).eq('id', l.id);
+          cx.disabled = false;
+          if (e2) { cx.checked = !cx.checked; status.textContent = 'Não foi possível marcar o pagamento.'; return; }
+          await carregar();
+        });
+        td.append(cx); tr.append(td);
+      }
+      const tdR = el('td', '', 'p-2'); const rem = el('button', 'Remover', 'text-xs text-red-300 underline');
+      rem.type = 'button';
+      rem.addEventListener('click', async () => {
+        if (!confirm(`Remover a inscrição de ${l.a.nome}?`)) return;
+        const { error: e3 } = await sb.from('portal_inscricoes').delete().eq('id', l.id);
+        if (e3) { status.textContent = 'Não foi possível remover.'; return; }
+        await carregar();
+      });
+      tdR.append(rem); tr.append(tdR);
+      corpo.append(tr);
+    }
+    const thead = el('thead'); thead.append(cab); tabela.append(thead, corpo);
+    const caixa = el('div', '', 'overflow-x-auto rounded-xl border border-slate-700');
+    caixa.append(linhas.length ? tabela : el('p', 'Ninguém se inscreveu ainda.', 'p-3 text-sm text-slate-300'));
+    detalhe.replaceChildren(topo, resumo, caixa);
+  }
+
+  function baixarExcel(ev, linhas) {
+    try {
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(linhas.map(l => ({
+        'Registro': l.a.registro ?? '', 'Atleta': l.a.nome || '', 'Associação': l.a.associacao || '', 'Graduação': l.a.graduacao || '',
+        'Inscrito por': INSCRITO_POR[l.inscrito_por] || l.inscrito_por, ...(Number(ev.valor) > 0 ? { 'Pago': l.pago ? 'Sim' : 'Não' } : {}),
+        'Inscrito em': dataBR(l.criado_em),
+      })));
+      ws['!autofilter'] = { ref: ws['!ref'] };
+      XLSX.utils.book_append_sheet(wb, ws, 'Inscritos');
+      const nome = ev.titulo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '_').slice(0, 40);
+      XLSX.writeFile(wb, `${hojeSP()}_inscritos_${nome}.xlsx`);
+    } catch {
+      status.textContent = 'Não foi possível gerar a planilha. Recarregue a página e tente de novo.';
+    }
+  }
+
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const campos = Object.fromEntries(new FormData(form).entries());
+    const r = lerFormularioEvento(campos);
+    if (r.erro) { status.textContent = r.erro; return; }
+    q('salvar').disabled = true;
+    const consulta = editando
+      ? sb.from('portal_eventos').update(r.evento).eq('id', editando)
+      : sb.from('portal_eventos').insert(r.evento);
+    const { error } = await consulta;
+    q('salvar').disabled = false;
+    if (error) { status.textContent = 'Não foi possível salvar o evento. Confira os campos e tente de novo.'; return; }
+    const msg = (editando ? 'Evento atualizado.' : 'Evento cadastrado. Ele já aparece para os atletas e presidentes no portal.') + (r.aviso ? ' ' + r.aviso : '');
+    limparFormulario();
+    await carregar();
+    status.textContent = msg;
+  });
+  q('cancelarEdicao').addEventListener('click', limparFormulario);
+  q('atualizar').addEventListener('click', () => void carregar());
+  painel.addEventListener('toggle', () => { if (painel.open && !carregado) void carregar(); });
+  if (painel.open) void carregar();
+}

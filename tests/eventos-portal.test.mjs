@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { lerFormularioEvento, resumoInscritos } from '../eventos-portal-admin.js';
+
+const require = createRequire(import.meta.url);
+const ev = require('../eventos-inscricoes.js');
+
+test('formulário do admin: campos obrigatórios e limpeza', () => {
+  assert.equal(lerFormularioEvento({ titulo: 'ab', data: '2027-02-01' }).erro, 'Escreva o nome do evento.');
+  assert.equal(lerFormularioEvento({ titulo: 'Curso de arbitragem', data: '' }).erro, 'Informe a data do evento.');
+  assert.match(lerFormularioEvento({ titulo: 'Curso', data: '2027-02-01', inscricoes_ate: '2027-02-05' }).erro, /depois do evento/);
+  assert.match(lerFormularioEvento({ titulo: 'Curso', data: '2027-02-01', vagas: '0' }).erro, /Vagas/);
+  const r = lerFormularioEvento({ titulo: ' Seminário de Kata ', tipo: 'seminario', data: '2027-03-10', valor: '35,50', vagas: '40', publico: 'faixas_pretas', local: '' }, '2027-01-01');
+  assert.deepEqual(r.evento, { titulo: 'Seminário de Kata', tipo: 'seminario', data: '2027-03-10', horario: null, local: null, descricao: null, valor: 35.5, inscricoes_ate: null, vagas: 40, publico: 'faixas_pretas' });
+  assert.equal(r.aviso, '');
+  assert.match(lerFormularioEvento({ titulo: 'Encontro', data: '2026-01-01' }, '2026-12-26').aviso, /já passou/);
+});
+
+test('resumo de inscritos e pagamentos', () => {
+  assert.deepEqual(resumoInscritos([{ pago: true }, { pago: false }, { pago: true }], 50), { total: 3, pagos: 2, aPagar: 1, recebido: 100 });
+  assert.deepEqual(resumoInscritos([{ pago: false }], 0), { total: 1, pagos: 0, aPagar: 0, recebido: 0 });
+});
+
+test('o que o atleta vê em cada evento', () => {
+  const base = { aberto: true, inscricoes_ate: '2027-02-01', valor: 50 };
+  assert.equal(ev.situacaoEvento({ ...base, inscrito: false }).podeInscrever, true);
+  const inscrito = ev.situacaoEvento({ ...base, inscrito: true, pago: false });
+  assert.deepEqual([inscrito.podeCancelar, inscrito.mostrarPix, inscrito.texto], [true, true, 'Inscrito · falta pagar']);
+  assert.equal(ev.situacaoEvento({ ...base, inscrito: true, pago: true }).podeCancelar, false);
+  assert.equal(ev.situacaoEvento({ ...base, valor: 0, inscrito: true }).mostrarPix, false);
+  const vetado = ev.situacaoEvento({ ...base, inscrito: false, impedimento: 'A anuidade precisa estar em dia.' });
+  assert.deepEqual([vetado.podeInscrever, vetado.texto], [false, 'A anuidade precisa estar em dia.']);
+});
+
+test('textos de apoio', () => {
+  assert.equal(ev.dataBR('2027-03-10'), '10/03/2027');
+  assert.equal(ev.chavePixFormatada('47669249000158'), '47.669.249/0001-58');
+  assert.equal(ev.detalhes({ tipo: 'curso', data: '2027-03-10', horario: '9h', local: 'Quatis', valor: 0, publico: 'faixas_pretas', vagas_restantes: 5 }),
+    'Curso · 10/03/2027 · 9h · Quatis · Gratuito · Só faixas pretas · 5 vaga(s)');
+});
