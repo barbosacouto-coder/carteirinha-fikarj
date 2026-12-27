@@ -58,3 +58,12 @@ test('estorno aparece no financeiro e data estranha é escapada', () => {
   assert.match(html, /estornado/);
   assert.doesNotMatch(html, /<b>/);
 });
+
+test('atuação mostra organizador e de onde vem o registro', () => {
+  const html = montarFicha({ resumo: { nome: 'Pessoa Teste' }, atuacao: [
+    { evento: 'Etapa A', data: '2026-12-06', funcao: 'Organizador', registro: 'Só na escala (presença não confirmada)' },
+    { evento: 'Etapa B', data: '2026-09-06', funcao: 'arbitro', registro: 'Lançado no portal' }] }, 'atuacao');
+  assert.match(html, /Organizador/);
+  assert.match(html, /presença não confirmada/);
+  assert.match(html, /Árbitro/);
+});

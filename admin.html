@@ -1182,7 +1182,7 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
           .catch(() => { $('presidencia-eventos-portal').querySelector('[data-evp="status"]').textContent = 'Não foi possível carregar os eventos.'; }),
         import('./destaques-admin.js').then(({ iniciarDestaquesAdmin }) => iniciarDestaquesAdmin(sb))
           .catch(() => { $('presidencia-destaques').querySelector('[data-dst="status"]').textContent = 'Não foi possível carregar as indicações.'; }),
-        import('./painel-mestre.js?v=1').then(({ iniciarPainelMestre }) => iniciarPainelMestre(sb))
+        import('./painel-mestre.js?v=2').then(({ iniciarPainelMestre }) => iniciarPainelMestre(sb))
           .catch(() => { $('presidencia-mestre').querySelector('[data-mst="status"]').textContent = 'Não foi possível carregar o Painel Mestre.'; }),
         import('./anuidades-comprovantes-admin.js').then(({ iniciarComprovantesAnuidade }) => iniciarComprovantesAnuidade(sb))
           .catch(() => { $('presidencia-anuidade-comprovantes').querySelector('[data-anc="status"]').textContent = 'Não foi possível carregar os comprovantes.'; }),

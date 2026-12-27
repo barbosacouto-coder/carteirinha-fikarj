@@ -61,7 +61,8 @@ const ABA = {
       + `<p class="mt-3 text-sm">Certificado: ${a.certificado ? esc(a.certificado.status) + (a.certificado.codigo ? ' · código ' + esc(a.certificado.codigo) : '') : 'sem registro'}</p>`).join('');
   },
   atuacao({ atuacao }) {
-    return tabela(['Evento', 'Data', 'Função'], (atuacao ?? []).map(a => [esc(a.evento), dataFmt(a.data), esc(a.funcao)]));
+    const NOMES = { arbitro: 'Árbitro', mesario: 'Mesário' };
+    return tabela(['Evento', 'Data', 'Função', 'Registro'], (atuacao ?? []).map(a => [esc(a.evento), dataFmt(a.data), esc(NOMES[a.funcao] ?? a.funcao), esc(a.registro || '—')]));
   },
   financeiro({ financeiro }) {
     return tabela(['Cobrança', 'Ano', 'Valor', 'Vencimento', 'Situação', 'Pagamentos'], (financeiro ?? []).map(c =>

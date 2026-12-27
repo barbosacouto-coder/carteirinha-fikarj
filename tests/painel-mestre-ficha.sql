@@ -32,6 +32,12 @@ begin
     where not r.equipe and r.origem <> 'STI' and public.painel_chave_assoc(a.associacao) <> r.origem), 'associacao';
   insert into public.atletas (registro, nome, cpf, associacao) select 999991, nome, '00000000000', associacao from public.atletas where id = v_id;
   assert not exists (select 1 from public.painel_resultados() r where r.atleta_id = v_id and not r.equipe), 'homonimo';
+  -- organização do evento aparece na atuação e a tabela não fica aberta
+  assert not has_table_privilege('anon', 'public.painel_atuacoes', 'select'), 'tabela anon';
+  assert not has_table_privilege('authenticated', 'public.painel_atuacoes', 'select'), 'tabela authenticated';
+  insert into public.painel_atuacoes (evento_id, atleta_id, funcao, registro)
+    select id, v_id, 'Teste de função', 'teste' from public.pag_eventos order by id limit 1;
+  assert public.painel_mestre_ficha(v_id)::text like '%Teste de fun%', 'organizacao';
   -- todo atleta abre ficha
   for v_id in select id from public.atletas where registro <> 999991 loop
     assert public.painel_mestre_ficha(v_id) is not null;
