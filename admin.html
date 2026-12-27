@@ -68,6 +68,7 @@
   </div>
   <nav aria-label="Acessos da Presidência" class="mt-4 flex flex-wrap gap-2 text-sm">
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-agenda" hidden>Agenda e responsabilidades</a>
+    <a class="rounded-lg border border-sky-400 px-3 py-2 font-semibold text-sky-100 hover:bg-slate-800" href="#presidencia-midias">Central de Mídias</a>
     <a class="rounded-lg border border-sky-400 px-3 py-2 font-semibold text-sky-100 hover:bg-slate-800" href="#presidencia-mestre">Painel Mestre · ficha do atleta</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-anuidades">Confirmar anuidades</a>
     <a class="rounded-lg border border-slate-600 px-3 py-2 text-sky-200 hover:bg-slate-800" href="#presidencia-descontos">Autorizar descontos 2027</a>
@@ -89,6 +90,21 @@
   </nav>
 </section>
 
+<details id="presidencia-midias" class="my-4 rounded-xl border border-slate-700 bg-slate-900 p-4 text-white">
+  <summary>Comunicação · Central de Mídias</summary>
+  <section id="centralStories" class="my-4 p-3 border border-slate-600 rounded" aria-label="Stories diários">
+    <h3 class="text-lg font-semibold">Stories diários · Aniversariantes</h3>
+    <p class="text-sm text-slate-300">Rotina diária prevista para 7h de Brasília. Confirme o resultado por rede; ausência de registro não comprova publicação.</p>
+    <div class="flex flex-wrap gap-2 my-2">
+      <button type="button" class="rounded bg-sky-700 px-3 py-2" data-stories-refresh>Atualizar histórico dos Stories</button>
+      <button type="button" class="rounded bg-slate-700 px-3 py-2" data-stories-toggle disabled>Carregando autorização...</button>
+    </div>
+    <p class="text-sm text-amber-200" data-stories-config>Ativação exige também validação das permissões da Meta e liberação técnica do sistema.</p>
+    <p role="status" class="my-2"></p>
+    <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr><th>Data</th><th>Cartões previstos</th><th>Instagram</th><th>Facebook</th><th>Estado</th><th>Motivo</th><th>Detalhes</th></tr></thead><tbody></tbody></table></div>
+  </section>
+  <div id="centralMidias" class="mt-4" role="region" aria-label="Calendário e publicações editoriais"></div>
+</details>
 <details id="presidencia-mestre" class="my-4 rounded-xl border border-slate-700 bg-slate-900 p-4 text-white">
   <summary class="cursor-pointer text-lg font-semibold">Painel Mestre · ficha completa do atleta</summary>
   <div class="mt-4 space-y-3">
@@ -1182,6 +1198,10 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
           .catch(() => { $('presidencia-eventos-portal').querySelector('[data-evp="status"]').textContent = 'Não foi possível carregar os eventos.'; }),
         import('./destaques-admin.js').then(({ iniciarDestaquesAdmin }) => iniciarDestaquesAdmin(sb))
           .catch(() => { $('presidencia-destaques').querySelector('[data-dst="status"]').textContent = 'Não foi possível carregar as indicações.'; }),
+        Promise.all([import('./central-midias.js?v=stories-1'), import('./central-midias-arquivos.js'), import('./central-midias-stories.js?v=1')])
+          .then(([{iniciarCentralMidias},{iniciarArquivosMidias},{iniciarStoriesCentral}])=>{
+            iniciarCentralMidias(sb); iniciarArquivosMidias(); iniciarStoriesCentral(sb);
+          }).catch(()=>{ $('centralMidias').textContent='Não foi possível carregar a Central de Mídias.'; }),
         import('./painel-mestre.js?v=2').then(({ iniciarPainelMestre }) => iniciarPainelMestre(sb))
           .catch(() => { $('presidencia-mestre').querySelector('[data-mst="status"]').textContent = 'Não foi possível carregar o Painel Mestre.'; }),
         import('./anuidades-comprovantes-admin.js').then(({ iniciarComprovantesAnuidade }) => iniciarComprovantesAnuidade(sb))

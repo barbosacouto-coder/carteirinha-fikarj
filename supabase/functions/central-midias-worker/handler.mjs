@@ -44,6 +44,29 @@ export function createHandler(env, fetcher = fetch) {
                typeof input.destination_id === 'string' && uuid.test(input.destination_id)) {
       rpc = 'central_midias_worker_claim_target';
       args = { p_destino_id: input.destination_id };
+    } else if(input.operation === 'stories_config' && Object.keys(input).length===1) {
+      rpc='central_midias_stories_worker_config';
+      args={};
+    } else if (input.operation === 'stories_report') {
+      const allowed = new Set(['operation','data','execucao','tentativa','previstos','instagram','facebook','estado','erro']);
+      const count = value => Number.isInteger(value) && value >= 0 && value <= 1000;
+      const errorCodes = ['consulta_portal','permissao_meta','execucao'];
+      if (Object.keys(input).length !== allowed.size || Object.keys(input).some(k => !allowed.has(k)) ||
+          typeof input.data !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(input.data) ||
+          typeof input.execucao !== 'string' || !/^\d{1,20}$/.test(input.execucao) ||
+          !Number.isInteger(input.tentativa) || input.tentativa < 1 || input.tentativa > 100 ||
+          (input.previstos !== null && !count(input.previstos)) || !count(input.instagram) || !count(input.facebook) ||
+          (input.previstos === null && (input.instagram !== 0 || input.facebook !== 0 || input.estado !== 'falhou')) ||
+          (input.previstos !== null && (input.instagram > input.previstos || input.facebook > input.previstos)) ||
+          !(input.estado === 'sem_cartoes' && input.previstos === 0 && input.erro === null ||
+            input.estado === 'publicado' && input.previstos > 0 && input.instagram === input.previstos && input.facebook === input.previstos && input.erro === null ||
+            input.estado === 'parcial' && input.previstos > 0 && (input.instagram > 0 || input.facebook > 0) && errorCodes.includes(input.erro) ||
+            input.estado === 'falhou' && errorCodes.includes(input.erro))) {
+        return response(400, { error: 'invalid_stories_report' });
+      }
+      rpc = 'central_midias_stories_registrar';
+      args = { p_data:input.data, p_execucao:input.execucao, p_tentativa:input.tentativa,
+        p_previstos:input.previstos,p_instagram:input.instagram,p_facebook:input.facebook,p_estado:input.estado,p_erro:input.erro };
     } else if (input.operation === 'finalize') {
       const allowed = new Set(['operation', 'destination_id', 'lease_token', 'result', 'external_id', 'error']);
       if (Object.keys(input).some(k => !allowed.has(k)) ||
@@ -66,7 +89,12 @@ export function createHandler(env, fetcher = fetch) {
         body: JSON.stringify(args),
       });
       if (!upstream.ok) return response(502, { error: 'queue_operation_failed' });
-      if (input.operation === 'finalize') return response(200, { ok: true });
+      if(input.operation==='stories_config'){
+        const enabled=await upstream.json();
+        if(typeof enabled!=='boolean')return response(502,{error:'invalid_stories_config'});
+        return response(200,{habilitado:enabled});
+      }
+      if (['finalize','stories_report'].includes(input.operation)) return response(200, { ok: true });
       const jobs = await upstream.json();
       if (!Array.isArray(jobs) || jobs.length > 1) return response(502, { error: 'invalid_queue_response' });
       return response(200, jobs);

@@ -56,3 +56,21 @@ test('oversize authenticated payload is rejected before database', async () => {
   assert.equal((await handler(request({ operation: 'claim', extra: 'x'.repeat(5000) }))).status, 413);
   assert.equal(calls, 0);
 });
+
+const storiesReport={operation:'stories_report',data:'2026-12-27',execucao:'123456',tentativa:1,previstos:2,instagram:2,facebook:1,estado:'parcial',erro:'permissao_meta'};
+test('Stories report forwards only aggregate counts to fixed RPC',async()=>{
+  let forwarded;
+  const h=createHandler(env,async(url,init)=>{forwarded={url,body:JSON.parse(init.body)};return new Response(null,{status:204});});
+  const res=await h(request(storiesReport));
+  assert.equal(res.status,200);assert.deepEqual(await res.json(),{ok:true});
+  assert.equal(forwarded.url,env.SUPABASE_URL+'/rest/v1/rpc/central_midias_stories_registrar');
+  assert.equal(forwarded.body.p_instagram,2);
+});
+test('Stories report rejects personal fields, false success and arbitrary error text',async()=>{
+  let called=0;const h=createHandler(env,async()=>{called++;return new Response(null,{status:204});});
+  for(const r of [{...storiesReport,nome:'x'},{...storiesReport,estado:'publicado',erro:null},
+    {...storiesReport,erro:'private data'},{...storiesReport,previstos:1},{...storiesReport,execucao:'bad'}]){
+    assert.equal((await h(request(r))).status,400);
+  }
+  assert.equal(called,0);
+});
