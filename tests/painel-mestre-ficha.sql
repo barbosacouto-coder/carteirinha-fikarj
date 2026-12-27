@@ -1,4 +1,5 @@
 -- Rodar dentro de uma transação com rollback, depois da migração.
+set local statement_timeout = '100s';
 do $$
 declare v_email text; v_id bigint; v_nome text; v_origem text; f json; neg int := 0;
 begin
