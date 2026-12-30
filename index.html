@@ -421,13 +421,13 @@
         rb.classList.remove('hidden');
         if (linha.ranking_pos_geral) {
           txtGeralMisto.classList.remove('hidden');
-          txtGeralMisto.textContent = linha.ranking_pos_geral + 'º lugar no ranking geral FIKARJ · ' + linha.ranking_pontos + ' pontos';
+          txtGeralMisto.textContent = linha.ranking_pos_geral + 'º lugar no ranking geral FIKARJ · ' + fmtN(linha.ranking_pontos) + ' pontos';
         } else {
           txtGeralMisto.classList.add('hidden');
         }
         if (linha.sexo && linha.ranking_pos) {
           txtGeral.classList.remove('hidden');
-          txtGeral.textContent = linha.ranking_pos + 'º lugar no ranking geral ' + categoria + ' · ' + linha.ranking_pontos + ' pontos';
+          txtGeral.textContent = linha.ranking_pos + 'º lugar no ranking geral ' + categoria + ' · ' + fmtN(linha.ranking_pontos) + ' pontos';
         } else {
           txtGeral.classList.add('hidden');
         }
@@ -445,7 +445,7 @@
         }
         if (linha.ranking_pos_60) {
           txt60.classList.remove('hidden');
-          txt60.textContent = linha.ranking_pos_60 + 'º lugar no ranking 60+ · ' + (linha.ranking_pontos_60 ?? 0) + ' pontos';
+          txt60.textContent = linha.ranking_pos_60 + 'º lugar no ranking 60+ · ' + fmtN(linha.ranking_pontos_60) + ' pontos';
         } else {
           txt60.classList.add('hidden');
         }

@@ -1524,13 +1524,13 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
       rb.classList.remove('hidden');
       if (a.ranking_pos_geral) {
         txtGeralMisto.classList.remove('hidden');
-        txtGeralMisto.textContent = a.ranking_pos_geral + 'º lugar no ranking geral FIKARJ · ' + a.ranking_pontos + ' pontos';
+        txtGeralMisto.textContent = a.ranking_pos_geral + 'º lugar no ranking geral FIKARJ · ' + exibirPontosRanking(a.ranking_pontos) + ' pontos';
       } else {
         txtGeralMisto.classList.add('hidden');
       }
       if (a.sexo && a.ranking_pos) {
         txtGeral.classList.remove('hidden');
-        txtGeral.textContent = a.ranking_pos + 'º lugar no ranking geral ' + categoria + ' · ' + a.ranking_pontos + ' pontos';
+        txtGeral.textContent = a.ranking_pos + 'º lugar no ranking geral ' + categoria + ' · ' + exibirPontosRanking(a.ranking_pontos) + ' pontos';
       } else {
         txtGeral.classList.add('hidden');
       }
@@ -1548,7 +1548,7 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
       }
       if (a.ranking_pos_60) {
         txt60.classList.remove('hidden');
-        txt60.textContent = a.ranking_pos_60 + 'º lugar no ranking 60+ · ' + (a.ranking_pontos_60 ?? 0) + ' pontos';
+        txt60.textContent = a.ranking_pos_60 + 'º lugar no ranking 60+ · ' + exibirPontosRanking(a.ranking_pontos_60) + ' pontos';
       } else {
         txt60.classList.add('hidden');
       }
@@ -1655,7 +1655,7 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
       lista.forEach(a => {
         const tr = document.createElement('tr');
         tr.innerHTML = `<td class="p-2 font-mono text-gray-300">${a[campoPos]}º</td><td class="p-2 font-semibold text-gray-100">${a.nome}</td><td class="p-2 text-gray-400">${a.associacao || ''}</td>` +
-          `<td class="p-2 text-gray-300">${a['ranking_pontos' + suf] ?? 0}</td><td class="p-2 text-gray-300">${a['ranking_ouro' + suf] ?? 0}</td><td class="p-2 text-gray-300">${a['ranking_prata' + suf] ?? 0}</td><td class="p-2 text-gray-300">${a['ranking_bronze' + suf] ?? 0}</td>`;
+          `<td class="p-2 text-gray-300">${exibirPontosRanking(a['ranking_pontos' + suf])}</td><td class="p-2 text-gray-300">${a['ranking_ouro' + suf] ?? 0}</td><td class="p-2 text-gray-300">${a['ranking_prata' + suf] ?? 0}</td><td class="p-2 text-gray-300">${a['ranking_bronze' + suf] ?? 0}</td>`;
         tb.appendChild(tr);
       });
       $('rodapeRanking').textContent = lista.length + ' atleta(s) classificado(s).';
@@ -1897,6 +1897,12 @@ São usados os atletas que estão na lista da tela (respeita os filtros). Acima 
     function normNome(s) {
       return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim().replace(/\s+/g, ' ');
     }
+    // Pontos podem ter fração por causa dos pesos dos campeonatos. Não truncar.
+    function pontosRanking(valor) {
+      const n = typeof valor === 'number' ? valor : Number(String(valor ?? '').trim().replace(',', '.'));
+      return Number.isFinite(n) && n >= 0 ? n : 0;
+    }
+    const exibirPontosRanking = valor => pontosRanking(valor).toLocaleString('pt-BR', { maximumFractionDigits: 6 });
     let pendRanking = null;
     let pendRankingTem60 = false;
     async function lerRanking(ev) {
@@ -1944,7 +1950,7 @@ São usados os atletas que estão na lista da tela (respeita os filtros). Acima 
         if (!ativo(at)) { inativosExcluidos.push(`${nome} (reg. ${reg})`); return; }
         const item = {
           registro: reg, nome, sexo: at.sexo || null, associacao: at.associacao || null, soAssoc: !!at.ranking_so_assoc,
-          ranking_pontos: parseInt(l['Pontos'], 10) || 0,
+          ranking_pontos: pontosRanking(l['Pontos']),
           ranking_ouro: parseInt(l['Ouro'], 10) || 0,
           ranking_prata: parseInt(l['Prata'], 10) || 0,
           ranking_bronze: parseInt(l['Bronze'], 10) || 0,
@@ -1990,7 +1996,7 @@ São usados os atletas que estão na lista da tela (respeita os filtros). Acima 
           if (!ativo(at)) { inativos60.push(`${nome} (reg. ${reg})`); return; }
           itens60.push({
             registro: reg, nome,
-            ranking_pontos_60: parseInt(l['Pontos'], 10) || 0,
+            ranking_pontos_60: pontosRanking(l['Pontos']),
             ranking_ouro_60: parseInt(l['Ouro'], 10) || 0,
             ranking_prata_60: parseInt(l['Prata'], 10) || 0,
             ranking_bronze_60: parseInt(l['Bronze'], 10) || 0,
