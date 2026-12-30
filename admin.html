@@ -1592,7 +1592,7 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
       const tb = $('tbodyRankAssociacoes'), rodape = $('rodapeRanking'), status = $('statusRankAssoc'), botao = $('btnPublicarRankAssoc');
       botao.disabled = true; status.textContent = ''; rodape.textContent = 'Calculando…'; $('rankingAtualizadoEm').textContent = '';
       try {
-        const [{ calcularAssociacoes }, { pontuarHistorico }] = await Promise.all([import('./ranking-associacoes.js?v=3'), import('./ranking-historico.js?v=9')]);
+        const [{ calcularAssociacoes }, { pontuarHistorico }] = await Promise.all([import('./ranking-associacoes.js?v=4'), import('./ranking-historico.js?v=9')]);
         const [hist, pub] = await Promise.all([
           sb.from('ranking_historico_fikarj').select('dados,criado_em').order('criado_em', { ascending: false }).limit(1),
           sb.from('ranking_associacoes_publicado').select('sigla,pos,total,atualizado_em')

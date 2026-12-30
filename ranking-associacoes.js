@@ -2,12 +2,12 @@ import { chaveNome, chaveAssociacao, origemResultado } from './ranking-publicaca
 
 // Ranking das associações: mesma regra do Painel Integrado, modo "Com anuidade" (rankRows('ativos')).
 // - cada resultado vai para a associação de origem do atleta (AFCDF credita a associação de origem);
-// - só conta resultado de atleta com anuidade em dia (2026/2027) cadastrado na associação de origem; o bloqueio individual 2026 não altera a pontuação coletiva homologada.
+// - só conta resultado de atleta com anuidade em dia (2026/2027) cadastrado na associação de origem; o bloqueio de elegibilidade 2026 exclui também a pontuação coletiva individual.
 // - Kata em equipe conta uma vez para a associação (não uma vez por integrante, como no ranking individual);
 // - pontos = soma dos pontos de cada resultado; desempate por ouros, pratas e bronzes; empate total divide a posição;
 // - todas as associações filiadas aparecem, mesmo sem pontos.
 export function calcularAssociacoes(pontuados, atletas, associacoes) {
-  const emDia = atleta => atleta.registro != null && ['2026', '2027'].includes(String(atleta.anuidade));
+  const emDia = atleta => atleta.registro != null && !atleta.ranking_bloqueado_2026 && ['2026', '2027'].includes(String(atleta.anuidade));
   const cadastro = new Map();
   for (const atleta of atletas) {
     if (!emDia(atleta)) continue;
