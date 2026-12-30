@@ -639,9 +639,10 @@
         <div class="md:col-span-2 bg-amber-950/40 border border-amber-900 rounded-lg p-3">
           <label class="flex items-start gap-2 text-xs text-amber-200 cursor-pointer">
             <input type="checkbox" id="f_ranking_so_assoc" class="mt-0.5">
-            <span>Exceção de ranking: contar os pontos deste atleta <b>só</b> no ranking por sexo da associação. Fica de fora do ranking geral FIKARJ, geral por sexo e geral da associação (misto). Use quando o atleta competiu sozinho ou com pouquíssimos adversários na categoria.</span>
+            <span>Exceção de ranking: contar os pontos deste atleta nos rankings geral e por sexo da associação e no 60+, quando elegível. Fica de fora do ranking geral FIKARJ e geral por sexo da Federação. Use quando o atleta competiu sozinho ou com pouquíssimos adversários na categoria.</span>
           </label>
         </div>
+        <p id="f_ranking_bloqueado_notice" class="hidden md:col-span-2 text-xs text-amber-300">Classificação individual 2026 bloqueada por decisão da Presidência. Os resultados históricos permanecem preservados.</p>
         <p id="msgModal" class="md:col-span-2 text-xs text-red-400 min-h-[1rem]"></p>
         <div class="md:col-span-2 flex flex-wrap gap-2 justify-between">
           <button type="button" id="btnExcluir" onclick="excluir()" class="text-xs text-red-400 hover:text-red-300 underline">Excluir atleta</button>
@@ -1340,6 +1341,7 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
       $('tituloModal').textContent = a ? 'Editar: ' + a.nome : 'Novo atleta';
       campos.forEach(c => { $('f_' + c).value = a ? (c === 'cpf' ? fmtCpf(a.cpf) : (a[c] ?? '')) : (c === 'anuidade' ? 'Inativo' : ''); });
       $('f_ranking_so_assoc').checked = a ? !!a.ranking_so_assoc : false;
+      $('f_ranking_bloqueado_notice').classList.toggle('hidden', !a?.ranking_bloqueado_2026);
       $('btnExcluir').classList.toggle('hidden', !a);
       $('f_fotoMsg').textContent = '';
       atualizarFotoPreviewAdmin(a);
@@ -1516,7 +1518,7 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
         aviso.textContent = 'Este atleta ainda não tem sexo cadastrado — por isso as posições por sexo não aparecem na carteirinha dele até você preencher o campo "Sexo" acima.';
       } else if (a.ranking_so_assoc) {
         aviso.classList.remove('hidden');
-        aviso.textContent = 'Este atleta está marcado com a exceção "só associação" — por isso só a posição no ranking por sexo da associação aparece na carteirinha dele.';
+        aviso.textContent = 'Este atleta está marcado com a exceção "só associação" — por isso são exibidas as posições da própria associação e 60+, quando elegível, sem posições gerais da FIKARJ.';
       } else {
         aviso.classList.add('hidden');
       }
@@ -1590,7 +1592,7 @@ $('formLancarArbitragem').addEventListener('submit', async event => {
       const tb = $('tbodyRankAssociacoes'), rodape = $('rodapeRanking'), status = $('statusRankAssoc'), botao = $('btnPublicarRankAssoc');
       botao.disabled = true; status.textContent = ''; rodape.textContent = 'Calculando…'; $('rankingAtualizadoEm').textContent = '';
       try {
-        const [{ calcularAssociacoes }, { pontuarHistorico }] = await Promise.all([import('./ranking-associacoes.js?v=2'), import('./ranking-historico.js?v=9')]);
+        const [{ calcularAssociacoes }, { pontuarHistorico }] = await Promise.all([import('./ranking-associacoes.js?v=3'), import('./ranking-historico.js?v=9')]);
         const [hist, pub] = await Promise.all([
           sb.from('ranking_historico_fikarj').select('dados,criado_em').order('criado_em', { ascending: false }).limit(1),
           sb.from('ranking_associacoes_publicado').select('sigla,pos,total,atualizado_em')
@@ -1903,6 +1905,15 @@ São usados os atletas que estão na lista da tela (respeita os filtros). Acima 
       return Number.isFinite(n) && n >= 0 ? n : 0;
     }
     const exibirPontosRanking = valor => pontosRanking(valor).toLocaleString('pt-BR', { maximumFractionDigits: 6 });
+    // Ordena por mérito esportivo; nomes apenas ordenam a visualização de empates.
+    function classificarComEmpateRanking(lista, campo, sufixo = '') {
+      const campos = ['ranking_pontos', 'ranking_ouro', 'ranking_prata', 'ranking_bronze'].map(k => k + sufixo);
+      const comparar = (a, b) => campos.reduce((dif, k) => dif || ((b[k] ?? 0) - (a[k] ?? 0)), 0);
+      lista.sort((a, b) => comparar(a,b) || String(a.nome).localeCompare(String(b.nome),'pt-BR'));
+      lista.forEach((a, i) => { a[campo] = i && comparar(a, lista[i-1]) === 0 ? lista[i-1][campo] : i+1; });
+      return lista;
+    }
+
     let pendRanking = null;
     let pendRankingTem60 = false;
     async function lerRanking(ev) {
@@ -1915,7 +1926,7 @@ São usados os atletas que estão na lista da tela (respeita os filtros). Acima 
     let publicarAssociacoesDepois = false;
     async function abrirPreviaHistorico(pontuados, umClique = false) {
       publicarAssociacoesDepois = umClique;
-      const { calcularLote } = await import('./ranking-publicacao.js?v=5');
+      const { calcularLote } = await import('./ranking-publicacao.js?v=6');
       const { atletas: linhas, cadastro, sessenta } = calcularLote(pontuados, atletas);
       const registros = new Set(cadastro.map(a => a.Registro));
       const omitidos = atletas.filter(a => ativo(a) && (a.ranking_pontos != null || a.ranking_pos_60 != null) && !registros.has(a.registro));
@@ -1947,7 +1958,7 @@ São usados os atletas que estão na lista da tela (respeita os filtros). Acima 
         if (reg == null) { semCorrespCadastro.push(nome); return; }
         const at = porReg.get(reg);
         if (!at) { naoCadastradosNoPortal.push(`${nome} (reg. ${reg})`); return; }
-        if (!ativo(at)) { inativosExcluidos.push(`${nome} (reg. ${reg})`); return; }
+        if (!ativo(at) || at.ranking_bloqueado_2026) { inativosExcluidos.push(`${nome} (reg. ${reg})`); return; }
         const item = {
           registro: reg, nome, sexo: at.sexo || null, associacao: at.associacao || null, soAssoc: !!at.ranking_so_assoc,
           ranking_pontos: pontosRanking(l['Pontos']),
@@ -1961,24 +1972,23 @@ São usados os atletas que estão na lista da tela (respeita os filtros). Acima 
         if (!item.sexo) semSexo.push(`${nome} (reg. ${reg})`);
         brutos.push(item);
       });
-      // regra de desempate do guia: pontos, ouros, pratas, bronzes, nome
-      const desempate = (a, b) => b.ranking_pontos - a.ranking_pontos || b.ranking_ouro - a.ranking_ouro || b.ranking_prata - a.ranking_prata || b.ranking_bronze - a.ranking_bronze || a.nome.localeCompare(b.nome);
+      // Regra homologada: pontos exatos, ouros, pratas, bronzes e empate integral compartilhado.
       // 1. ranking geral FIKARJ misto: todos os atletas (ambos os sexos) com anuidade em dia, exceto os marcados como "só associação"
-      brutos.filter(p => !p.soAssoc).sort(desempate).forEach((p, i) => { p.ranking_pos_geral = i + 1; });
+      classificarComEmpateRanking(brutos.filter(p => !p.soAssoc), 'ranking_pos_geral');
       // 2. ranking geral masculino/feminino: só entre quem tem sexo cadastrado, separado por sexo, exceto os marcados como "só associação"
       ['M', 'F'].forEach(sx => {
-        brutos.filter(p => p.sexo === sx && !p.soAssoc).sort(desempate).forEach((p, i) => { p.ranking_pos = i + 1; });
+        classificarComEmpateRanking(brutos.filter(p => p.sexo === sx && !p.soAssoc), 'ranking_pos');
       });
-      // 3. ranking geral da associação (misto): todos os atletas da associação, ambos os sexos juntos, exceto os marcados como "só associação"
+      // 3. ranking geral da associação (misto): inclui os marcados como "só associação"
       const assocs2 = new Set(brutos.filter(p => p.associacao).map(p => p.associacao));
       assocs2.forEach(as => {
-        brutos.filter(p => p.associacao === as && !p.soAssoc).sort(desempate).forEach((p, i) => { p.ranking_pos_assoc_geral = i + 1; });
+        classificarComEmpateRanking(brutos.filter(p => p.associacao === as), 'ranking_pos_assoc_geral');
       });
       // 4. ranking masculino/feminino por associação: mesma separação, dentro de cada associação (inclui os marcados como "só associação")
       const chaves = new Set(brutos.filter(p => p.sexo && p.associacao).map(p => p.sexo + '|' + p.associacao));
       chaves.forEach(ch => {
         const [sx, as] = ch.split('|');
-        brutos.filter(p => p.sexo === sx && p.associacao === as).sort(desempate).forEach((p, i) => { p.ranking_pos_assoc = i + 1; });
+        classificarComEmpateRanking(brutos.filter(p => p.sexo === sx && p.associacao === as), 'ranking_pos_assoc');
       });
       // 5. ranking 60+ (geral, ambos os sexos juntos): lido da aba separada "Ranking 60+ em dia" (ou "Ranking 60+" se a outra não existir), com pontuação própria de 60+, não a pontuação geral do circuito
       const semCorresp60 = [], naoCadastrados60 = [], inativos60 = [];
@@ -1993,7 +2003,7 @@ São usados os atletas que estão na lista da tela (respeita os filtros). Acima 
           if (reg == null) { semCorresp60.push(nome); return; }
           const at = porReg.get(reg);
           if (!at) { naoCadastrados60.push(`${nome} (reg. ${reg})`); return; }
-          if (!ativo(at)) { inativos60.push(`${nome} (reg. ${reg})`); return; }
+          if (!ativo(at) || at.ranking_bloqueado_2026) { inativos60.push(`${nome} (reg. ${reg})`); return; }
           itens60.push({
             registro: reg, nome,
             ranking_pontos_60: pontosRanking(l['Pontos']),
@@ -2004,8 +2014,7 @@ São usados os atletas que estão na lista da tela (respeita os filtros). Acima 
             ranking_eventos_60: l['Eventos'] || null
           });
         });
-        const desempate60 = (a, b) => b.ranking_pontos_60 - a.ranking_pontos_60 || b.ranking_ouro_60 - a.ranking_ouro_60 || b.ranking_prata_60 - a.ranking_prata_60 || b.ranking_bronze_60 - a.ranking_bronze_60 || a.nome.localeCompare(b.nome);
-        itens60.sort(desempate60).forEach((p, i) => { p.ranking_pos_60 = i + 1; });
+        classificarComEmpateRanking(itens60, 'ranking_pos_60', '_60');
         qtd60 = itens60.length;
         itens60.forEach(p60 => {
           let alvo = porReg60.get(p60.registro);
@@ -2025,8 +2034,8 @@ São usados os atletas que estão na lista da tela (respeita os filtros). Acima 
       $('resumoImpRank').innerHTML = lista('atleta(s) receberão o ranking atualizado (4 posições: geral FIKARJ, geral por sexo, geral da associação e por sexo na associação, só entre quem está com anuidade em dia)', payload.map(p => p.registro)) +
         lista('nome(s) da planilha sem correspondência na aba "Cadastro" (não foram importados)', semCorrespCadastro) +
         lista('atleta(s) com ranking mas ainda não cadastrados no Portal Ficast (não foram importados)', naoCadastradosNoPortal) +
-        lista('atleta(s) com pódio mas anuidade inativa (não entram no ranking individual)', inativosExcluidos) +
-        lista('atleta(s) marcados com exceção "só associação" (contam só no ranking por sexo da associação; ficam fora do geral FIKARJ, geral por sexo e geral da associação)', soAssocNomes) +
+        lista('atleta(s) com pódio, mas inativos ou bloqueados pela Presidência (não entram no ranking individual)', inativosExcluidos) +
+        lista('atleta(s) marcados com exceção "só associação" (contam nos rankings da associação e no 60+ quando elegíveis; ficam fora do geral FIKARJ e geral por sexo da Federação)', soAssocNomes) +
         lista('atleta(s) com pódio mas SEM SEXO cadastrado no painel (estatísticas serão salvas, mas sem posição no ranking até o sexo ser preenchido em "Editar atleta")', semSexo) +
         (ws60 ? lista('atleta(s) receberão posição no ranking 60+ (geral, masculino e feminino juntos, só com anuidade em dia)', Array.from({ length: qtd60 })) +
           lista('nome(s) da aba de 60+ sem correspondência na aba "Cadastro" (não entraram no ranking 60+)', semCorresp60) +

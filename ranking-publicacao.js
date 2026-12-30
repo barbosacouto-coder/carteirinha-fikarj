@@ -67,13 +67,13 @@ function consolidar(resumos) {
 export function calcularLote(pontuados, atletas) {
   const cadastro = new Map();
   for (const atleta of atletas) {
-    if (atleta.registro == null || !['2026', '2027'].includes(String(atleta.anuidade))) continue;
+    if (atleta.registro == null || atleta.ranking_bloqueado_2026 || !['2026', '2027'].includes(String(atleta.anuidade))) continue;
     const chave = chaveNome(atleta.nome);
     const candidatos = cadastro.get(chave) ?? [];
     candidatos.push(atleta);
     cadastro.set(chave, candidatos);
   }
-  const emDia = atleta => atleta.registro != null && ['2026', '2027'].includes(String(atleta.anuidade));
+  const emDia = atleta => atleta.registro != null && !atleta.ranking_bloqueado_2026 && ['2026', '2027'].includes(String(atleta.anuidade));
   const geral = new Map();
   const sessenta = new Map();
   for (const resultado of pontuados) {

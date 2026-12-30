@@ -1,8 +1,8 @@
-import { chaveNome, chaveAssociacao, origemResultado } from './ranking-publicacao.js?v=5';
+import { chaveNome, chaveAssociacao, origemResultado } from './ranking-publicacao.js?v=6';
 
 // Ranking das associações: mesma regra do Painel Integrado, modo "Com anuidade" (rankRows('ativos')).
 // - cada resultado vai para a associação de origem do atleta (AFCDF credita a associação de origem);
-// - só conta resultado de atleta com anuidade em dia (2026/2027) cadastrado na associação de origem;
+// - só conta resultado de atleta com anuidade em dia (2026/2027) cadastrado na associação de origem; o bloqueio individual 2026 não altera a pontuação coletiva homologada.
 // - Kata em equipe conta uma vez para a associação (não uma vez por integrante, como no ranking individual);
 // - pontos = soma dos pontos de cada resultado; desempate por ouros, pratas e bronzes; empate total divide a posição;
 // - todas as associações filiadas aparecem, mesmo sem pontos.
