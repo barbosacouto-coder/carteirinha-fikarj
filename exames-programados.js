@@ -31,7 +31,7 @@ export function iniciarExamesProgramados(sb) {
     const tabela = el('div', '', 'overflow-x-auto');
     const t = el('table', '', 'w-full text-sm');
     const cab = el('tr', '', 'text-left text-slate-400');
-    ['Aprovado', 'Reg.', 'Atleta', 'Graduação atual', 'Nova graduação', 'Observação'].forEach(c => cab.append(el('th', c, 'p-2')));
+    ['Aprovado', 'Reg.', 'Atleta', 'Graduação atual', 'Resultado do exame', 'Observação'].forEach(c => cab.append(el('th', c, 'p-2')));
     const thead = el('thead'); thead.append(cab);
     const tbody = el('tbody', '', 'divide-y divide-slate-800');
     const marcas = [];
@@ -41,23 +41,67 @@ export function iniciarExamesProgramados(sb) {
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.dataset.registro = l.registro;
-      const avisos = [];
-      if (l.anterior === l.nova) avisos.push('Nova graduação igual à atual: confira a planilha.');
-      if (!l.cadastro_ok) avisos.push('A graduação do cadastro mudou depois do agendamento: não será aplicada.');
-      if (l.estado === 'revisao') avisos.push('Em revisão: confirmado, mas o cadastro não bateu.');
-      cb.checked = liberado && avisos.length === 0;
-      cb.disabled = !liberado || l.estado !== 'pendente' || l.confirmado;
-      cb.setAttribute('aria-label', `Aprovado: ${l.nome}`);
-      td.append(cb);
-      marcas.push(cb);
-      tr.append(td, el('td', String(l.registro).padStart(4, '0'), 'p-2'), el('td', l.nome, 'p-2'), el('td', l.anterior || '—', 'p-2 text-slate-300'),
-        el('td', l.nova, 'p-2 font-semibold'), el('td', avisos.join(' '), 'p-2 text-amber-300'));
+      const obs = el('td', '', 'p-2 space-y-2');
+      const revisao = l.estado === 'revisao';
+      const igual = l.atual === l.nova;
+      const valido = liberado && !l.confirmado && !revisao && l.cadastro_ok && !igual;
+      if (valido) {
+        cb.setAttribute('aria-label', 'Aprovado: ' + l.nome);
+        td.append(cb);
+        marcas.push(cb);
+      } else td.append(el('span', revisao ? 'Revisão' : 'Pendente', 'text-amber-300'));
+      if (l.documento) obs.append(el('p', 'Comprovante original: ' + l.documento, 'text-xs text-slate-300'));
+      const conciliar = revisao && l.confirmado && l.data_atual === exame && !!l.atual;
+      const editar = !revisao && !l.confirmado && l.cadastro_ok;
+      if (revisao) obs.append(el('p', conciliar
+        ? (igual ? 'Faixa e data já conferem.' : 'Resultado divergente. Confira a ata antes de manter a faixa atual.')
+        : 'Confira a data e a confirmação no cadastro antes de encerrar.', igual && conciliar ? 'text-emerald-300' : 'text-amber-300'));
+      else if (!l.cadastro_ok || l.confirmado) obs.append(el('p','Cadastro alterado ou resultado já confirmado. Confira o cadastro.', 'text-amber-300'));
+      else if (igual) obs.append(el('p','Resultado igual à faixa atual. Confira o agendamento.', 'text-amber-300'));
+      if (liberado && (conciliar || editar)) {
+        const box = el('details');
+        const titulo = editar ? 'Corrigir agendamento' : igual ? 'Encerrar revisão' : 'Corrigir resultado e manter cadastro';
+        box.append(el('summary', titulo, 'cursor-pointer font-semibold text-emerald-300'));
+        const escolha = el('select', '', 'inp');
+        if (editar) {
+          escolha.setAttribute('aria-label','Graduação correta de ' + l.nome);
+          escolha.append(new Option('Selecione a graduação', ''));
+          for (const faixa of l.opcoes || []) if (faixa !== l.atual && faixa !== l.nova) escolha.append(new Option(faixa, faixa));
+          box.append(escolha);
+        } else box.append(el('p','Manter ' + l.atual + ' em ' + dataBR(exame) + '. O histórico será preservado.'));
+        const doc = el('input', '', 'inp');
+        doc.placeholder = 'Ata ou documento comprobatório';
+        doc.setAttribute('aria-label',doc.placeholder);
+        doc.maxLength = 1000;
+        const salvar = el('button','Confirmar decisão','rounded-lg bg-emerald-700 px-3 py-2 font-semibold disabled:opacity-50');
+        salvar.type = 'button';
+        const msg = el('p','','text-amber-300');
+        msg.setAttribute('role','status');
+        salvar.onclick = async () => {
+          const resultado = editar ? escolha.value : l.atual;
+          if (!resultado || doc.value.trim().length < 3) { msg.textContent = 'Confira a graduação e informe o documento.'; return; }
+          if (!confirm([titulo, l.nome, dataBR(exame), 'Resultado: ' + resultado, 'A faixa do cadastro será preservada. Confirmar?'].join(' — '))) return;
+          salvar.disabled = true;
+          try {
+            const {data,error} = await sb.rpc('exames_resolver',{p_linha:l,p_resultado:resultado,p_documento:doc.value.trim()});
+            if (error) throw error;
+            status.textContent = l.nome + ' — ' + data;
+            await consultar(true);
+          } catch (e) { msg.textContent = e.message || 'Atualize a lista antes de tentar novamente.'; salvar.disabled = false; }
+        };
+        box.append(doc,salvar,msg);
+        obs.append(box);
+      }
+      const atual = el('td', l.atual || '—', 'p-2');
+      atual.append(el('div',dataBR(l.data_atual),'text-xs text-slate-400'));
+      tr.append(td,el('td',String(l.registro).padStart(4,'0'),'p-2'),el('td',l.nome,'p-2'),atual,el('td',l.nova,'p-2 font-semibold'),obs);
       tbody.append(tr);
     }
     t.append(thead, tbody);
     tabela.append(t);
     caixa.append(tabela);
 
+    if (!marcas.length) return caixa;
     const evid = document.createElement('input');
     evid.className = 'inp';
     evid.maxLength = 1000;
@@ -96,7 +140,7 @@ export function iniciarExamesProgramados(sb) {
     atualizar.disabled = true;
     if (!manterStatus) status.textContent = 'Consultando os exames programados…';
     try {
-      const { data, error } = await sb.rpc('exames_programados_listar');
+      const { data, error } = await sb.rpc('exames_painel');
       if (error) throw error;
       lista.replaceChildren();
       const grupos = new Map();
@@ -109,7 +153,7 @@ export function iniciarExamesProgramados(sb) {
         const [exame, assoc] = chave.split('|');
         lista.append(grupoExame(exame, assoc || 'sem associação', linhas));
       }
-      if (!manterStatus) status.textContent = grupos.size ? `${(data || []).length} atleta(s) aguardando confirmação em ${grupos.size} exame(s).` : 'Nenhum exame aguardando confirmação.';
+      if (!manterStatus) status.textContent = grupos.size ? `${(data || []).length} atleta(s) para confirmar ou revisar em ${grupos.size} exame(s).` : 'Nenhum exame para confirmar ou revisar.';
     } catch {
       status.textContent = 'Não foi possível consultar os exames programados.';
     } finally {
